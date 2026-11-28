@@ -170,8 +170,9 @@ struct VillageView: View {
                     .zIndex(5)
             }
             if let p = placing {
+                // поверх самого предмета: иначе картинка закрывает свою же площадку
                 PlacementFootprint(placing: p, ok: p.fits(store.game), scale: scale)
-                    .zIndex(6)
+                    .zIndex(11)
             }
             if let row = store.game.fogRow, row > 0 {
                 LockedFog(height: CGFloat(row) * 16 * scale, next: store.game.nextLockedDistrict.map { L10n.t("district.\($0.id)") })

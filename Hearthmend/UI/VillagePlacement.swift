@@ -145,7 +145,7 @@ struct PlacementFootprint: View {
         let left = CGFloat(s.x) - w / 2, top = CGFloat(s.y) - h
         let color = ok ? Color(red: 0.35, green: 0.85, blue: 0.3) : Color(red: 0.92, green: 0.2, blue: 0.18)
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(color.opacity(0.45))
+            Rectangle().fill(color.opacity(0.38))
             // пиксельная рамка: толщина в один пиксель карты
             Rectangle().strokeBorder(color, lineWidth: scale * 1.5)
         }
