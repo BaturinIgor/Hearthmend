@@ -55,7 +55,7 @@ struct PlacingItem: Equatable {
         }
         let s = size.snap(spot)
         return PlacingItem(item: item, sprite: sprite, size: size,
-                           blocked: game.blockedCells(for: item, decorSize: PlaceArt.footprint), x: s.x, y: s.y)
+                           blocked: game.blockedCells(for: item, decorSize: PlaceArt.decorSizes(game)), x: s.x, y: s.y)
     }
 
     static func == (a: PlacingItem, b: PlacingItem) -> Bool {
@@ -64,6 +64,7 @@ struct PlacingItem: Equatable {
 }
 
 /// Размеры площадок по картинкам.
+@MainActor
 enum PlaceArt {
     /// Площадка украшения по его картинке; без пака - одна клетка.
     static func footprint(_ key: String) -> Footprint {
@@ -74,10 +75,18 @@ enum PlaceArt {
     }
 
     private static var cache: [String: Footprint] = [:]
+
+    /// Площадки всех украшений на карте заранее: ядру нужна обычная функция, без главного потока.
+    static func decorSizes(_ game: Game) -> (String) -> Footprint {
+        var sizes: [String: Footprint] = [:]
+        for decor in game.state.placedDecor { sizes[decor.key] = footprint(decor.key) }
+        return { sizes[$0] ?? .one }
+    }
 }
 
 /// Сетка на всю карту одной картинкой в пикселях карты (16 на клетку), растянутой без
 /// сглаживания, как и сам фон: линии и заливка такие же четкие пиксели, как трава и дома.
+@MainActor
 enum GridArt {
     static func image(blocked: Set<GridCell>, firstRow: Int) -> UIImage {
         let cell = 16
@@ -171,6 +180,7 @@ struct NewDecorGhost: View {
 
 /// Перетаскивание предмета в режиме расстановки: пока палец на экране, предмет едет плавно,
 /// после отпускания встает на ближайшие клетки.
+@MainActor
 enum PlacementDrag {
     static func gesture(_ placing: Binding<PlacingItem?>, scale: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)

@@ -203,7 +203,7 @@ struct VillageView: View {
         let item = Placeable.newDecor(key)
         let near = (x: 17.5 + Double(store.state.placedDecor.count % 5), y: Double(focusTask?.y ?? 70) + 2)
         let size = PlaceArt.footprint(key)
-        let spot = store.game.freeSpot(for: item, size: size, near: near, decorSize: PlaceArt.footprint) ?? near
+        let spot = store.game.freeSpot(for: item, size: size, near: near, decorSize: PlaceArt.decorSizes(store.game)) ?? near
         Haptics.light()
         withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
             placing = PlacingItem.begin(item, game: store.game, at: spot)

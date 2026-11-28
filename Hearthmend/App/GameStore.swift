@@ -965,7 +965,7 @@ final class GameStore: ObservableObject {
     /// Подтверждение перестановки на сетке деревни: постройка, украшение или новое украшение из запаса.
     @discardableResult
     func place(_ item: Placeable, size: Footprint, at spot: (x: Double, y: Double)) -> Bool {
-        guard game.place(item, size: size, at: spot, decorSize: PlaceArt.footprint) else {
+        guard game.place(item, size: size, at: spot, decorSize: PlaceArt.decorSizes(game)) else {
             Haptics.warning()
             return false
         }
