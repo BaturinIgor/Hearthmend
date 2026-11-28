@@ -8,6 +8,8 @@ public struct VillageTask: Codable, Equatable, Identifiable {
     public let requires: [String]
     /// Спрайт постройки на карте деревни.
     public let building: String
+    /// Размер картинки постройки в пикселях пака (tools/village_map.py), по нему считается площадка.
+    public var size: [Int]?
     /// Место на карте в клетках по 16 пикселей.
     public let x: Double
     public let y: Int

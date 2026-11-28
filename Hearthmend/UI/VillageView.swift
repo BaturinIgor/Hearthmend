@@ -11,6 +11,9 @@ struct VillageView: View {
     @State private var justBuilt: String?
     @State private var showDecor = false
     @State private var moveHint = false
+    /// Режим расстановки: что переставляем и куда (см. VillagePlacement.swift).
+    @State private var placing: PlacingItem?
+    @State private var gridImage: UIImage?
 
     /// Размер карты в пикселях пака (tools/village_map.py: 32 x 134 клеток по 16).
     static let mapSize = CGSize(width: 512, height: 2144)
@@ -58,7 +61,11 @@ struct VillageView: View {
             }
             VStack {
                 Spacer()
-                if let task = picked {
+                if let p = placing {
+                    PlacementBar(ok: p.fits(store.game), isNew: p.isNew,
+                                 cancel: cancelPlacing, confirm: confirmPlacing)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let task = picked {
                     TaskCard(task: task, close: { withAnimation(.spring(response: 0.35)) { picked = nil } }, build: { build(task) })
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
@@ -88,6 +95,21 @@ struct VillageView: View {
             .padding(.bottom, 12)
             SheetToast().padding(.bottom, 70).frame(maxHeight: .infinity, alignment: .bottom)
         }
+        .onChange(of: placing?.item) { item in
+            // сетка рисуется один раз на предмет: красные клетки от положения пальца не зависят
+            guard item != nil, let p = placing else {
+                withAnimation(.easeOut(duration: 0.2)) { gridImage = nil }
+                return
+            }
+            let image = GridArt.image(blocked: p.blocked, firstRow: store.game.firstOpenRow)
+            withAnimation(.easeOut(duration: 0.2)) { gridImage = image }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                showDecor = false
+                picked = nil
+                moveHint = false
+            }
+        }
+        .onAppear(perform: stageShot)
         .onAppear {
             // один раз подсказать, что постройки можно двигать
             let key = "moveHintShown"
@@ -114,16 +136,18 @@ struct VillageView: View {
                              affordable: store.state.stars >= task.cost,
                              celebrate: justBuilt == task.id)
                     .id(task.id)
-                    .modifier(BuildingMover(task: task, enabled: mode == .built, scale: scale))
+                    .modifier(BuildingMover(task: task, enabled: mode == .built, scale: scale, placing: $placing))
                     .onTapGesture {
-                        guard mode == .site else { return }
+                        guard mode == .site, placing == nil else { return }
                         Haptics.light()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { picked = task }
                     }
             }
             ForEach(store.state.placedDecor) { decor in
-                DecorPiece(decor: decor, scale: scale)
+                DecorPiece(decor: decor, scale: scale, placing: $placing)
             }
+            NewDecorGhost(placing: $placing, scale: scale)
+                .zIndex(10)
             ForEach(store.state.petsOwned, id: \.self) { pet in
                 if let area = store.game.petArea(pet) {
                     PetWalker(pet: pet, area: area, scale: scale)
@@ -141,10 +165,19 @@ struct VillageView: View {
                 }
                 .allowsHitTesting(false)
             }
+            if let image = gridImage {
+                PlacementGrid(image: image, scale: scale)
+                    .zIndex(5)
+            }
+            if let p = placing {
+                PlacementFootprint(placing: p, ok: p.fits(store.game), scale: scale)
+                    .zIndex(6)
+            }
             if let row = store.game.fogRow, row > 0 {
                 LockedFog(height: CGFloat(row) * 16 * scale, next: store.game.nextLockedDistrict.map { L10n.t("district.\($0.id)") })
                     .frame(width: Self.mapSize.width * scale)
                     .transition(.opacity)
+                    .zIndex(20)
             }
         }
         .colorMultiply(store.season.tint)
@@ -164,15 +197,51 @@ struct VillageView: View {
         return .hidden
     }
 
-    /// Новое украшение ставится у дороги рядом с текущим районом; дальше игрок двигает его пальцем.
+    /// Новое украшение появляется на ближайшем свободном месте у текущего района и ждет:
+    /// игрок двигает его по сетке и ставит кнопкой «Поставить».
     private func placeDecor(_ key: String) {
-        let y = Double(focusTask?.y ?? 70) + 2
-        let x = 17.5 + Double(store.state.placedDecor.count % 5)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { store.placeDecor(key, x: x, y: y) }
+        let item = Placeable.newDecor(key)
+        let near = (x: 17.5 + Double(store.state.placedDecor.count % 5), y: Double(focusTask?.y ?? 70) + 2)
+        let size = PlaceArt.footprint(key)
+        let spot = store.game.freeSpot(for: item, size: size, near: near, decorSize: PlaceArt.footprint) ?? near
+        Haptics.light()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            placing = PlacingItem.begin(item, game: store.game, at: spot)
+        }
+    }
+
+    private func cancelPlacing() {
+        Haptics.light()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { placing = nil }
+    }
+
+    private func confirmPlacing() {
+        guard let p = placing else { return }
+        if store.place(p.item, size: p.size, at: p.snapped) {
+            if case .building(let id) = p.item { justBuilt = id }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { placing = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { justBuilt = nil }
+        }
+    }
+
+    /// Кадры для проверки (-shot qa_place, qa_place_bad): лавки на площади подняты для перестановки,
+    /// площадка на свободной траве или на дорожке.
+    private func stageShot() {
+        guard let name = Shot.name, name.hasPrefix("qa_place"), let task = store.game.village.task("square_stalls") else { return }
+        let home = store.game.spot(of: task)
+        let bad = name == "qa_place_bad"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            let item = Placeable.building(task.id)
+            let size = store.game.footprint(of: task)
+            let spot = bad ? (x: home.x, y: 124.0)
+                : store.game.freeSpot(for: item, size: size, near: (home.x + 3, home.y + 1)) ?? home
+            placing = PlacingItem.begin(item, game: store.game, at: spot)
+        }
     }
 
     private var focusTask: VillageTask? {
         if let id = Shot.focus, let task = store.game.village.task(id) { return task }
+        if Shot.name?.hasPrefix("qa_place") == true { return store.game.village.task("square_stalls") }
         return store.game.availableTasks.first ?? store.game.village.allTasks.last
     }
 
@@ -212,40 +281,44 @@ struct VillageView: View {
     }
 }
 
-/// Украшение на карте: перетаскивается пальцем, долгое нажатие убирает в запас.
+/// Украшение на карте: потянуть - перестановка по сетке с подтверждением, долгое нажатие убирает в запас.
 private struct DecorPiece: View {
     @EnvironmentObject private var store: GameStore
     let decor: PlacedDecor
     let scale: CGFloat
-    @State private var drag: CGSize = .zero
-    @State private var lifted = false
+    @Binding var placing: PlacingItem?
+
+    private var isMine: Bool { placing?.item == .decor(decor.id) }
 
     var body: some View {
         let image = Sprites.image(decor.key)
         let w = (image?.size.width ?? 16) * scale, h = (image?.size.height ?? 16) * scale
+        let mine = isMine
         DecorIcon(key: decor.key, size: max(w, h))
             .frame(width: w, height: h)
-            .scaleEffect(lifted ? 1.15 : 1, anchor: .bottom)
-            .shadow(color: .black.opacity(lifted ? 0.35 : 0), radius: 4, y: 3)
+            .scaleEffect(mine ? 1.15 : 1, anchor: .bottom)
+            .shadow(color: .black.opacity(mine ? 0.35 : 0), radius: 4, y: 3)
             .padding(.leading, max(0, CGFloat(decor.x) * 16 * scale - w / 2))
             .padding(.top, max(0, CGFloat(decor.y) * 16 * scale - h))
-            .offset(drag)
+            .offset(mine ? placing!.offset(from: (decor.x, decor.y), cell: 16 * scale) : .zero)
+            .zIndex(mine ? 10 : 0)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 4)
                     .onChanged { v in
-                        if !lifted { Haptics.light() }
-                        lifted = true
-                        drag = v.translation
+                        if placing == nil {
+                            Haptics.light()
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
+                                placing = PlacingItem.begin(.decor(decor.id), game: store.game, at: (decor.x, decor.y))
+                            }
+                        }
+                        guard isMine else { return }
+                        PlacementDrag.move($placing, by: v.translation, scale: scale)
                     }
-                    .onEnded { v in
-                        let cell = 16 * scale
-                        store.moveDecor(id: decor.id, x: decor.x + Double(v.translation.width / cell),
-                                        y: decor.y + Double(v.translation.height / cell))
-                        drag = .zero
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { lifted = false }
-                    }
+                    .onEnded { _ in if isMine { PlacementDrag.settle($placing, scale: scale) } },
+                including: placing == nil || mine ? .all : .subviews
             )
             .onLongPressGesture(minimumDuration: 0.6) {
+                guard placing == nil else { return }
                 withAnimation(.spring(response: 0.3)) { store.storeDecor(id: decor.id) }
                 store.show(L10n.t("decor.stored"))
             }
@@ -408,95 +481,44 @@ struct BuildingView: View {
     }
 }
 
-/// Готовую постройку можно передвинуть: удержать и тащить пальцем. Двойной тап по
-/// поднятой постройке не нужен: отпустил - встала на новое место.
-/// Куда можно поставить постройку при переносе: не в туман, не за край карты и не на другую постройку.
-@MainActor
-enum Placement {
-    /// Площадка под постройкой в клетках: нижняя часть картинки (крыши могут заходить друг за друга).
-    static func footprint(_ task: VillageTask, at spot: (x: Double, y: Double)) -> CGRect {
-        let image = Sprites.image(task.building)
-        let w = Double(image?.size.width ?? 32) / 16, h = Double(image?.size.height ?? 32) / 16
-        let fw = max(1, w * 0.6), fh = max(1, h * 0.35)
-        return CGRect(x: spot.x - fw / 2, y: spot.y - fh, width: fw, height: fh)
-    }
-
-    static func isFree(_ task: VillageTask, at spot: (x: Double, y: Double), game: Game) -> Bool {
-        let rect = footprint(task, at: spot)
-        guard rect.minX >= 0, rect.maxX <= Game.mapSize.width, spot.y <= Game.mapSize.height else { return false }
-        if spot.y < (game.fogRow ?? 0) + Game.buildingFogMargin { return false }
-        for other in game.village.allTasks where other.id != task.id {
-            guard let d = game.village.district(of: other.id), game.isDistrictOpen(d) else { continue }
-            if rect.intersects(footprint(other, at: game.spot(of: other))) { return false }
-        }
-        return true
-    }
-}
-
+/// Готовую постройку можно передвинуть: удержать и вести пальцем. Пока идет перестановка,
+/// на карте сетка, а ставится постройка кнопкой «Поставить» (VillagePlacement.swift).
 private struct BuildingMover: ViewModifier {
     @EnvironmentObject private var store: GameStore
     let task: VillageTask
     let enabled: Bool
     let scale: CGFloat
-    @State private var drag: CGSize = .zero
-    @State private var lifted = false
+    @Binding var placing: PlacingItem?
 
-    /// Куда встанет постройка, если отпустить сейчас.
-    private var target: (x: Double, y: Double) {
-        let spot = store.game.spot(of: task)
-        let cell = 16 * scale
-        return (spot.x + Double(drag.width / cell), spot.y + Double(drag.height / cell))
-    }
+    private var isMine: Bool { placing?.item == .building(task.id) }
 
     func body(content: Content) -> some View {
         if enabled {
+            let mine = isMine
             content
-                .scaleEffect(lifted ? 1.08 : 1, anchor: .bottom)
-                .shadow(color: .black.opacity(lifted ? 0.35 : 0), radius: 6, y: 4)
-                .offset(drag)
-                .background(alignment: .topLeading) {
-                    if lifted {
-                        // площадка под постройкой: зеленая - можно поставить, красная - нельзя
-                        let free = Placement.isFree(task, at: target, game: store.game)
-                        let rect = Placement.footprint(task, at: target)
-                        let cell = 16 * scale
-                        RoundedRectangle(cornerRadius: 4 * scale)
-                            .fill((free ? Color.green : Color.red).opacity(0.35))
-                            .overlay(RoundedRectangle(cornerRadius: 4 * scale)
-                                .stroke(free ? Color.green : Color.red, lineWidth: 2))
-                            .frame(width: rect.width * cell, height: rect.height * cell)
-                            .offset(x: rect.minX * cell, y: rect.minY * cell)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .zIndex(lifted ? 10 : 0)
+                .scaleEffect(mine ? 1.08 : 1, anchor: .bottom)
+                .shadow(color: .black.opacity(mine ? 0.35 : 0), radius: 6, y: 4)
+                .offset(mine ? placing!.offset(from: store.game.spot(of: task), cell: 16 * scale) : .zero)
+                .zIndex(mine ? 10 : 0)
+                // удержать постройку - поднять и сразу вести пальцем; дальше она таскается без удержания
                 .gesture(
                     LongPressGesture(minimumDuration: 0.35)
                         .sequenced(before: DragGesture(minimumDistance: 0))
                         .onChanged { value in
                             guard case .second(true, let d) = value else { return }
-                            if !lifted {
+                            if placing == nil {
                                 Haptics.light()
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { lifted = true }
-                            }
-                            drag = d?.translation ?? .zero
-                        }
-                        .onEnded { value in
-                            if case .second(true, let d?) = value {
-                                let cell = 16 * scale
-                                let spot = store.game.spot(of: task)
-                                let to = (x: spot.x + Double(d.translation.width / cell), y: spot.y + Double(d.translation.height / cell))
-                                if Placement.isFree(task, at: to, game: store.game) {
-                                    store.moveBuilding(task.id, x: to.x, y: to.y)
-                                } else {
-                                    // на красное не ставим: постройка возвращается на место
-                                    Haptics.warning()
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
+                                    placing = PlacingItem.begin(.building(task.id), game: store.game, at: store.game.spot(of: task))
                                 }
                             }
-                            drag = .zero
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { lifted = false }
+                            guard isMine, let d else { return }
+                            PlacementDrag.move($placing, by: d.translation, scale: scale)
                         }
+                        .onEnded { _ in if isMine { PlacementDrag.settle($placing, scale: scale) } },
+                    including: placing == nil || mine ? .all : .subviews
                 )
+                .highPriorityGesture(PlacementDrag.gesture($placing, scale: scale), including: mine ? .all : .subviews)
         } else {
             content
         }
