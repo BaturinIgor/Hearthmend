@@ -966,6 +966,18 @@ final class GameStore: ObservableObject {
         commit()
     }
 
+    /// Подтверждение перестановки на сетке деревни: постройка, украшение или новое украшение из запаса.
+    @discardableResult
+    func place(_ item: Placeable, size: Footprint, at spot: (x: Double, y: Double)) -> Bool {
+        guard game.place(item, size: size, at: spot, decorSize: PlaceArt.decorSizes(game)) else {
+            Haptics.warning()
+            return false
+        }
+        Haptics.light()
+        commit()
+        return true
+    }
+
     func resetBuilding(_ id: String) {
         game.resetBuilding(id)
         Haptics.light()
