@@ -40,7 +40,8 @@
    Без секрета или с plist на другой bundle ID сборка не падает: warning в логе, статистика выключена.
 4. GA4 → Администратор → «Специальные определения»: user property `build_type` (и `level`, `is_payer`),
    параметры событий `step`, `step_name`, `task`, `district`, `kind`, `purchase_product_id`. Без этого их не видно в отчетах.
-   В отчетах смотреть сравнение `build_type = appstore`.
+   Отправляют только сборки из App Store: TestFlight, Debug и симулятор молчат (кроме запуска с `-AnalyticsDebug`).
+   `build_type` остается на случай таких отладочных запусков.
 5. App Store Connect → App Privacy: см. `docs/appstore.md` (раздел «Основное»). Политика: `docs/privacy.html`,
    скопировать в репозиторий hearthmend-legal вместе с выходом 1.2.
 

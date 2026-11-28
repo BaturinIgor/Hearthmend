@@ -15,8 +15,8 @@ import SwiftUI
 ///
 /// Личного нет: только номера, счетчики и id игровых данных (задачи, районы, товары). IDFA не собирается
 /// (FirebaseAnalyticsCore без AdSupport), IDFV и рекламные сигналы выключены в project.yml.
-/// Без GoogleService-Info.plist (SideStore, локальная сборка), в Debug, на симуляторе и в демо для снимков
-/// ничего не отправляется. В отладке сбор включает аргумент -AnalyticsDebug (с -FIRDebugEnabled видно в DebugView).
+/// Статистика только из App Store: без GoogleService-Info.plist (SideStore, локальная сборка), в Debug,
+/// на симуляторе, в TestFlight и в демо для снимков ничего не отправляется. В отладке сбор включает аргумент -AnalyticsDebug (с -FIRDebugEnabled видно в DebugView).
 @MainActor
 final class Analytics {
     static let shared = Analytics()
@@ -41,16 +41,23 @@ final class Analytics {
 
     private init() {}
 
-    /// Есть GoogleService-Info.plist, и это не Debug, не симулятор и не демо для снимков.
+    /// Есть GoogleService-Info.plist, и это сборка из App Store: не Debug, не симулятор, не TestFlight
+    /// и не демо для снимков.
     static var isAvailable: Bool {
         guard !GameStore.isDemo, !Shot.isActive,
               Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return false }
-        return sendsFrom(isDebug: isDebugBuild, isSimulator: isSimulator,
+        return sendsFrom(isDebug: isDebugBuild, isSimulator: isSimulator, isTestFlight: isTestFlight,
                          forced: ProcessInfo.processInfo.arguments.contains("-AnalyticsDebug"))
     }
 
-    static func sendsFrom(isDebug: Bool, isSimulator: Bool, forced: Bool) -> Bool {
-        forced || (!isDebug && !isSimulator)
+    static func sendsFrom(isDebug: Bool, isSimulator: Bool, isTestFlight: Bool, forced: Bool) -> Bool {
+        forced || (!isDebug && !isSimulator && !isTestFlight)
+    }
+
+    /// TestFlight: чек песочницы. Проверка синхронная, чтобы решить до FirebaseApp.configure()
+    /// и не отправить ни одного события из тестовой сборки (AppTransaction асинхронный).
+    static var isTestFlight: Bool {
+        Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
     }
 
     static var isDebugBuild: Bool {
