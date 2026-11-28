@@ -302,13 +302,15 @@ private struct OrdersStrip: View {
                 .frame(minWidth: geo.size.width)
                 .background(GeometryReader { content in
                     let f = content.frame(in: .named("orders"))
-                    Color.clear.preference(key: OrderEdges.Key.self, value: OrderEdges(minX: f.minX, maxX: f.maxX))
+                    let now = OrderEdges(minX: f.minX, maxX: f.maxX)
+                    Color.clear
+                        .onAppear { edges = now }
+                        .onChange(of: now) { edges = $0 }
                 })
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: store.state.orders.map(\.id))
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: store.state.merchant)
             }
             .coordinateSpace(name: "orders")
-            .onPreferenceChange(OrderEdges.Key.self) { edges = $0 }
             // заказы, что не влезли, уходят за край в дымку, а не обрезаются ножом:
             // видно, что ленту можно листать
             .mask(
@@ -341,11 +343,6 @@ private struct OrdersStrip: View {
 private struct OrderEdges: Equatable {
     var minX: CGFloat = 0
     var maxX: CGFloat = 0
-
-    struct Key: PreferenceKey {
-        static var defaultValue = OrderEdges()
-        static func reduce(value: inout OrderEdges, nextValue: () -> OrderEdges) { value = nextValue() }
-    }
 }
 
 private struct OrderCard: View {

@@ -16,7 +16,7 @@ struct TopIcons: View {
     var body: some View {
         let g = store.game
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 4) {
+            HStack(alignment: .top, spacing: 2) {
                 TopIcon(icon: "ui_bag", label: L10n.t("top.shop"), dot: g.shopGiftReady, action: openShop)
                 AdventureIcon()
                 barter
@@ -83,10 +83,10 @@ struct TopIcons: View {
         let g = store.game
         let open = Pets.all.contains { g.petAvailable($0.id) }
         if open {
-            TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"),
+            TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"), iconSize: 48,
                     dot: g.petGiftsReady > 0 || g.anyPetAdoptable) { showPets = true }
         } else {
-            TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"), locked: true) {
+            TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"), iconSize: 48, locked: true) {
                 store.show(String(format: L10n.t("pets.locked"), L10n.t("district.farmstead")))
             }
         }
@@ -101,11 +101,13 @@ struct TopIcons: View {
 /// Один значок ряда: круг шириной в общую колонку, название под ним в одну строку
 /// и необязательная плашка (таймер, «ур. 6», кристаллы копилки) на нижнем крае круга.
 struct TopIcon: View {
-    static let width: CGFloat = 54
+    static let width: CGFloat = 60
 
     let icon: String
     let label: String
     var badge: String?
+    /// Кадры животных - маленькая фигурка в большом пустом кадре, их рисуем крупнее.
+    var iconSize: CGFloat = 24
     var dot = false
     var locked = false
     var dimmed = false
@@ -121,7 +123,9 @@ struct TopIcon: View {
                 ZStack {
                     Circle().fill(Theme.card)
                     Circle().stroke(Theme.wood.opacity(0.45), lineWidth: 2)
-                    PixelIcon(key: icon, size: 24)
+                    PixelIcon(key: icon, size: iconSize)
+                        .frame(width: 34, height: 34)
+                        .clipShape(Circle())
                         .saturation(locked ? 0 : 1)
                         .opacity(locked || dimmed ? 0.5 : 1)
                         .offset(y: badge == nil ? 0 : -3)
