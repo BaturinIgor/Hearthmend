@@ -85,6 +85,7 @@ struct ContentView: View {
                     .background(PixelSlice(key: "ui_panel", inset: 6, scale: 2)
                         .shadow(color: .black.opacity(0.25), radius: 0, x: 0, y: 4))
                     .padding(.horizontal, 6)
+                StartHint()
                 SelectedBar()
                     .padding(.bottom, 6)
             }
@@ -181,7 +182,7 @@ private struct TopBar: View {
             Button(action: openShop) { Counter(icon: "ui_gem", value: Fmt.compact(store.state.gems), plus: true) }
             VillageButton(stars: store.state.stars, ready: store.canBuildSomething, dot: store.state.newDecor, action: openVillage)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
     }
 
     private var energyTimer: String? {
@@ -235,7 +236,7 @@ private struct VillageButton: View {
             .background(PixelSlice(key: ready ? "ui_btn_green" : "ui_paper", inset: ready ? 5 : 4, scale: 2))
             .rotationEffect(.degrees(ready && wiggle ? 3 : 0))
             .scaleEffect(ready && wiggle ? 1.05 : 1)
-            .overlay(alignment: .topTrailing) { if dot || ready { RedDot().offset(x: 3, y: -3) } }
+            .overlay(alignment: .topTrailing) { if dot || ready { RedDot().offset(x: 1, y: -3) } }
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { wiggle = true }
@@ -278,9 +279,13 @@ private struct Counter: View {
 
 private struct OrdersStrip: View {
     @EnvironmentObject private var store: GameStore
+    /// Края ленты заказов в ее же координатах: по ним видно, есть ли что листать влево и вправо.
+    @State private var edges = OrderEdges()
 
     var body: some View {
         GeometryReader { geo in
+            let moreLeft = edges.minX < -4
+            let moreRight = edges.maxX > geo.size.width + 4
             ScrollView(.horizontal, showsIndicators: false) {
                 // пока заказы помещаются, они стоят по центру; если нет - листаются
                 HStack(alignment: .top, spacing: 8) {
@@ -295,12 +300,49 @@ private struct OrdersStrip: View {
                 }
                 .padding(.horizontal, 8)
                 .frame(minWidth: geo.size.width)
+                .background(GeometryReader { content in
+                    let f = content.frame(in: .named("orders"))
+                    let now = OrderEdges(minX: f.minX, maxX: f.maxX)
+                    Color.clear
+                        .onAppear { edges = now }
+                        .onChange(of: now) { edges = $0 }
+                })
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: store.state.orders.map(\.id))
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: store.state.merchant)
             }
+            .coordinateSpace(name: "orders")
+            // заказы, что не влезли, уходят за край в дымку, а не обрезаются ножом:
+            // видно, что ленту можно листать
+            .mask(
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(moreLeft ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 28)
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(moreRight ? 0 : 1)], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 28)
+                }
+            )
+            .overlay(alignment: .trailing) {
+                if moreRight {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundColor(Theme.wood)
+                        .frame(width: 20, height: 34)
+                        .background(Capsule().fill(Theme.card.opacity(0.9)))
+                        .padding(.trailing, 2)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: moreRight)
         }
         .frame(height: 118)
     }
+}
+
+private struct OrderEdges: Equatable {
+    var minX: CGFloat = 0
+    var maxX: CGFloat = 0
 }
 
 private struct OrderCard: View {
@@ -397,6 +439,44 @@ private struct MerchantCard: View {
     }
 }
 
+/// Первая подсказка после обучения: как сливать и как брать предметы из генератора.
+/// Стоит бумажной плашкой над нижней панелью, пока игрок на первом уровне, и закрывается крестиком.
+private struct StartHint: View {
+    @EnvironmentObject private var store: GameStore
+    @AppStorage("hint.start.closed") private var closed = false
+
+    var body: some View {
+        if store.state.level < 2, store.game.tutorial == .done, !closed || Shot.isActive {
+            HStack(alignment: .center, spacing: 10) {
+                ResidentIcon(id: "mila", size: 32)
+                PixelText(L10n.t("hint.start"), size: 12)
+                    .foregroundColor(Theme.text)
+                    .lineSpacing(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    Haptics.light()
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { closed = true }
+                } label: {
+                    Text("✕")
+                        .font(Pixel.font(13))
+                        .foregroundColor(Theme.wood.opacity(0.8))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(L10n.t("tutorial.skip"))
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
+            .padding(.vertical, 8)
+            .background(PixelSlice(key: "ui_paper", inset: 4, scale: 2)
+                .shadow(color: .black.opacity(0.2), radius: 0, x: 0, y: 3))
+            .padding(.horizontal, 10)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
 /// Действия с выбранным предметом: продать или убрать в корзину.
 private struct SelectedBar: View {
     @EnvironmentObject private var store: GameStore
@@ -453,12 +533,6 @@ private struct SelectedBar: View {
                 PostcardButton()
                 JournalButton()
                 if store.game.boostUnlocked { BoostToggle() }
-                if store.state.level < 2 {
-                    Text(L10n.t("hint.start"))
-                        .font(Pixel.font(12))
-                        .foregroundColor(Theme.text.opacity(0.8))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 Spacer(minLength: 0)
                 if store.canUndo {
                     ActionButton(title: "↩︎ " + L10n.t("selected.undo")) { store.undoSale() }

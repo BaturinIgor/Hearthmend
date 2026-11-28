@@ -34,3 +34,4 @@
 32-feedback -shot qa_feedback
 33-board-mechanics -shot qa_mechanics
 34-board-hearth -shot qa_hearth
+35-board-start -shot qa_start
