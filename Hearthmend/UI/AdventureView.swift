@@ -10,11 +10,11 @@ struct AdventureIcon: View {
         let g = store.game
         if let s = g.adventureSchedule(at: g.now()) {
             if g.adventureUnlocked, let a = g.adventure {
-                TopIcon(icon: AdventureArt.icon(a.kind), label: AdventureArt.timeLeft(s.ends, now: g.now()),
+                TopIcon(icon: AdventureArt.icon(a.kind), label: L10n.t("adv.title"), badge: AdventureArt.timeLeft(s.ends, now: g.now()),
                         dot: g.adventureNeedsAttention) { open = true }
                     .sheet(isPresented: $open) { AdventureSheet() }
             } else {
-                TopIcon(icon: AdventureArt.icon(s.kind), label: String(format: L10n.t("top.level"), Balance.adventureLevel),
+                TopIcon(icon: AdventureArt.icon(s.kind), label: L10n.t("adv.title"), badge: String(format: L10n.t("top.level"), Balance.adventureLevel),
                         locked: true) {
                     store.show(String(format: L10n.t("adv.locked"), Balance.adventureLevel))
                 }

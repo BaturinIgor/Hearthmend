@@ -33,6 +33,7 @@ enum Shot {
         return AdventureKind(rawValue: kind)
     }
     /// Кадры для проверки интерфейса (не для App Store): -shot qa_<экран>.
+    /// qa_start - новая игра сразу после обучения (первый уровень, подсказка над панелью).
     static var isQA: Bool { name?.hasPrefix("qa_") == true }
 }
 

@@ -1,8 +1,9 @@
 import SwiftUI
 import HearthCore
 
-/// Ряд круглых значков над шапкой: подарки, торговец, животные, копилка. На каждом таймер
-/// или красная точка, если что-то ждет. Еще не открытое видно серым, с замком и уровнем.
+/// Ряд круглых значков над шапкой: подарки, торговец, животные, копилка. Под каждым значком
+/// одинаково его название, а таймер, уровень открытия или счетчик стоят плашкой на самом круге.
+/// Еще не открытое видно серым, с замком.
 struct TopIcons: View {
     @EnvironmentObject private var store: GameStore
     let openDaily: () -> Void
@@ -15,7 +16,7 @@ struct TopIcons: View {
     var body: some View {
         let g = store.game
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 4) {
                 TopIcon(icon: "ui_bag", label: L10n.t("top.shop"), dot: g.shopGiftReady, action: openShop)
                 AdventureIcon()
                 barter
@@ -27,17 +28,20 @@ struct TopIcons: View {
                 }
                 merchant
                 pets
-                TopIcon(icon: "ui_piggy", label: g.piggyFull ? L10n.t("top.full") : "💎\(store.state.piggyGems)",
+                TopIcon(icon: "ui_piggy", label: L10n.t("top.piggy"),
+                        badge: g.piggyFull ? L10n.t("top.full") : "💎\(store.state.piggyGems)",
                         dot: g.piggyFull, action: openShop)
                 if !g.boostUnlocked {
-                    TopIcon(icon: "ui_energy", label: String(format: L10n.t("top.level"), store.balance.boostLevel), locked: true) {
+                    TopIcon(icon: "ui_energy", label: L10n.t("top.boost"),
+                            badge: String(format: L10n.t("top.level"), store.balance.boostLevel), locked: true) {
                         store.show(String(format: L10n.t("top.boost_locked"), store.balance.boostLevel))
                     }
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
+            .padding(.top, 2)
         }
-        .frame(height: 50)
+        .frame(height: 60)
         .sheet(isPresented: $showPets) { PetsSheet() }
         .background(EmptyView().sheet(isPresented: $showJournal) { JournalSheet(tab: store.journalStartTab) })
         .background(EmptyView().sheet(isPresented: $showBarter) { BarterSheet() })
@@ -48,7 +52,7 @@ struct TopIcons: View {
     private var barter: some View {
         let g = store.game
         if let b = g.barter {
-            TopIcon(icon: "ui_trade", label: "\(b.step)/\(Barter.steps)", dot: g.barterReady) {
+            TopIcon(icon: "ui_trade", label: L10n.t("barter.title"), badge: "\(b.step)/\(Barter.steps)", dot: g.barterReady) {
                 showBarter = true
             }
         }
@@ -58,15 +62,17 @@ struct TopIcons: View {
     private var merchant: some View {
         let g = store.game
         if !g.merchantUnlocked {
-            TopIcon(icon: "ui_wagon", label: String(format: L10n.t("top.level"), Balance.merchantLevel), locked: true) {
+            TopIcon(icon: "ui_wagon", label: L10n.t("top.merchant"),
+                    badge: String(format: L10n.t("top.level"), Balance.merchantLevel), locked: true) {
                 store.show(String(format: L10n.t("top.merchant_locked"), Balance.merchantLevel))
             }
         } else if let visit = store.state.merchant {
-            TopIcon(icon: "ui_wagon", label: clock(visit.leavesAt.timeIntervalSince(g.now())), dot: store.canDeliverMerchant) {
+            TopIcon(icon: "ui_wagon", label: L10n.t("top.merchant"),
+                    badge: clock(visit.leavesAt.timeIntervalSince(g.now())), dot: store.canDeliverMerchant) {
                 store.show(L10n.t("merchant.about"))
             }
         } else if let t = g.merchantArrivesIn {
-            TopIcon(icon: "ui_wagon", label: clock(t), dimmed: true) {
+            TopIcon(icon: "ui_wagon", label: L10n.t("top.merchant"), badge: clock(t), dimmed: true) {
                 store.show(String(format: L10n.t("top.merchant_soon"), clock(t)))
             }
         }
@@ -80,7 +86,7 @@ struct TopIcons: View {
             TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"),
                     dot: g.petGiftsReady > 0 || g.anyPetAdoptable) { showPets = true }
         } else {
-            TopIcon(icon: PetArt.frame("chicken", 0), label: "🔒", locked: true) {
+            TopIcon(icon: PetArt.frame("chicken", 0), label: L10n.t("pets.title"), locked: true) {
                 store.show(String(format: L10n.t("pets.locked"), L10n.t("district.farmstead")))
             }
         }
@@ -92,9 +98,14 @@ struct TopIcons: View {
     }
 }
 
+/// Один значок ряда: круг шириной в общую колонку, название под ним в одну строку
+/// и необязательная плашка (таймер, «ур. 6», кристаллы копилки) на нижнем крае круга.
 struct TopIcon: View {
+    static let width: CGFloat = 54
+
     let icon: String
     let label: String
+    var badge: String?
     var dot = false
     var locked = false
     var dimmed = false
@@ -106,32 +117,48 @@ struct TopIcon: View {
             Haptics.light()
             action()
         } label: {
-            VStack(spacing: 1) {
+            VStack(spacing: 2) {
                 ZStack {
                     Circle().fill(Theme.card)
                     Circle().stroke(Theme.wood.opacity(0.45), lineWidth: 2)
                     PixelIcon(key: icon, size: 24)
                         .saturation(locked ? 0 : 1)
                         .opacity(locked || dimmed ? 0.5 : 1)
-                    if locked {
-                        PixelIcon(key: "ui_lock", size: 14).offset(x: 10, y: 9)
-                    }
+                        .offset(y: badge == nil ? 0 : -3)
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
                 .overlay(alignment: .topTrailing) {
-                    if dot {
+                    if locked {
+                        PixelIcon(key: "ui_lock", size: 14).offset(x: 3, y: -2)
+                    } else if dot {
                         Circle().fill(Color(red: 0.86, green: 0.25, blue: 0.3))
                             .frame(width: 11, height: 11)
                             .overlay(Circle().stroke(.white, lineWidth: 1.5))
                             .offset(x: 2, y: -2)
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    if let badge {
+                        PixelText(badge, size: 9)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundColor(Theme.text)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color(red: 1, green: 0.96, blue: 0.86)))
+                            .overlay(Capsule().stroke(Theme.wood.opacity(0.45), lineWidth: 1))
+                            .offset(y: 5)
+                    }
+                }
                 .scaleEffect(dot && bounce ? 1.08 : 1)
+                .padding(.bottom, badge == nil ? 0 : 3)
                 PixelText(label, size: 10)
                     .lineLimit(1)
-                    .fixedSize()
-                    .foregroundColor(Theme.text)
+                    .minimumScaleFactor(0.6)
+                    .foregroundColor(Theme.text.opacity(locked ? 0.6 : 1))
+                    .frame(width: Self.width)
             }
+            .frame(width: Self.width)
         }
         .onAppear {
             guard dot else { return }

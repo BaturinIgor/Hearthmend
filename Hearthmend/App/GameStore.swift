@@ -43,6 +43,10 @@ final class GameStore: ObservableObject {
         if Self.isDemo, let kind = Shot.adventure {
             game = Game.demo(now: Game.demoClock(adventure: kind))
             Simulator.demoAdventure(game)
+        } else if Self.isDemo, Shot.name == "qa_start" {
+            // первая минута после обучения: первый уровень, подсказка про слияние
+            game = Game(seed: 2026, now: Game.demoClock())
+            game.skipTutorial()
         } else {
             game = Self.isDemo ? Game.demo(late: Shot.isLate, far: Shot.isFar, now: Game.demoClock()) : Game(state: Persistence.load())
         }
