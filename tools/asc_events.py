@@ -109,7 +109,7 @@ def submit(app, event_ids, send):
         if not ok(s, d, "reviewSubmissions"):
             return
         sub = d["data"]["id"]
-    inside = {i.get("relationships", {}).get("appEvent", {}).get("data", {}).get("id")
+    inside = {((i.get("relationships", {}).get("appEvent") or {}).get("data") or {}).get("id")
               for i in get_all(f"/v1/reviewSubmissions/{sub}/items?include=appEvent")}
     added = 0
     for eid in event_ids:
