@@ -434,7 +434,8 @@ final class Analytics {
         var payload = payload
         if let screen = screenStack.last { payload["screen"] = screen }
         // у каждого события: какая это сессия и сколько секунд от первого запуска (время до шага в воронке)
-        payload["session_number"] = sessionNumber
+        // не session_number и не source: GA4 резервирует эти имена и не дает завести по ним параметр
+        payload["game_session"] = sessionNumber
         if let first = defaults.object(forKey: Key.firstSeen) as? Date {
             payload["sec_since_install"] = Int(Date().timeIntervalSince(first))
         }
