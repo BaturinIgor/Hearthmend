@@ -22,6 +22,8 @@ final class GameStore: ObservableObject {
     }
     /// Свежие награды события: баннер события их показывает.
     @Published var eventRewards: [EventReward] = []
+    /// Что открыть по ссылке hearthmend://<festival|adventure> из In-App Event в App Store.
+    @Published var deepLink: String?
 
     let game: Game
     private var timer: Timer?

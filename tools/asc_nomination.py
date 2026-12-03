@@ -25,7 +25,8 @@ NOTES = "Weekend festivals are open to every player from level 1, weekday events
 
 def main():
     app = app_id()
-    have = [n for n in get_all("/v1/nominations?limit=200") if n["attributes"].get("name") == NAME]
+    have = [n for n in get_all("/v1/nominations?filter[state]=DRAFT,SUBMITTED&limit=200")
+            if n["attributes"].get("name") == NAME]
     if have:
         nid = have[0]["id"]
         print(f"Заявка уже есть: {have[0]['attributes'].get('state')}")
@@ -34,7 +35,7 @@ def main():
             "name": NAME, "type": "NEW_CONTENT", "description": DESCRIPTION, "notes": NOTES,
             "publishStartDate": "2026-12-11T00:00:00.000Z", "deviceFamilies": ["IPHONE"],
             "locales": ["en-US", "ru", "uk", "de-DE", "fr-FR", "es-ES", "pt-BR", "it", "ja", "ko", "zh-Hans", "tr", "pl"],
-            "hasInAppEvents": True, "launchInSelectInternalMarketsFirst": False, "preOrderEnabled": False,
+            "hasInAppEvents": True, "preOrderEnabled": False,
             "submitted": False}, "relationships": {"relatedApps": {"data": [{"type": "apps", "id": app}]}}}})
         if not ok(s, d, "nominations"):
             sys.exit(f"Ошибок: {len(errors)}")

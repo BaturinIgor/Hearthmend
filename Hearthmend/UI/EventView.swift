@@ -7,6 +7,13 @@ struct EventBanner: View {
     @State private var open = false
     @State private var pulse = false
 
+    /// Ссылка из In-App Event: сразу открыть праздник.
+    private func openFromLink() {
+        guard store.deepLink == "festival" else { return }
+        store.deepLink = nil
+        open = true
+    }
+
     var body: some View {
         if let def = store.game.activeEvent {
             let next = def.milestones.first { $0.tokens > store.state.eventTokens }?.tokens ?? def.maxTokens
@@ -43,6 +50,8 @@ struct EventBanner: View {
                 withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true }
             }
             .sheet(isPresented: $open) { EventSheet(def: def).analyticsScreen("Event") }
+            .onChange(of: store.deepLink) { _ in openFromLink() }
+            .onAppear { openFromLink() }
             .onChange(of: store.eventRewards) { rewards in
                 guard !rewards.isEmpty else { return }
                 store.show(String(format: L10n.t("event.reward"), rewards.map(Self.describe).joined(separator: " ")))

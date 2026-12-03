@@ -20,6 +20,11 @@ struct HearthmendApp: App {
             }
                 .environmentObject(store)
                 .environmentObject(shop)
+                .onOpenURL { url in
+                    // hearthmend://festival, hearthmend://adventure
+                    store.deepLink = url.host
+                    Analytics.shared.log("deep_link_opened", ["link": url.host ?? ""])
+                }
                 .preferredColorScheme(.light)
                 .font(Pixel.font(16))
                 .onAppear {

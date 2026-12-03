@@ -6,6 +6,13 @@ struct AdventureIcon: View {
     @EnvironmentObject private var store: GameStore
     @State private var open = false
 
+    /// Ссылка из In-App Event: сразу открыть большое событие (если оно уже доступно по уровню).
+    private func openFromLink() {
+        guard store.deepLink == "adventure", store.game.adventureUnlocked, store.game.adventure != nil else { return }
+        store.deepLink = nil
+        open = true
+    }
+
     var body: some View {
         let g = store.game
         if let s = g.adventureSchedule(at: g.now()) {
@@ -13,6 +20,8 @@ struct AdventureIcon: View {
                 TopIcon(icon: AdventureArt.icon(a.kind), label: L10n.t("adv.title"), badge: AdventureArt.timeLeft(s.ends, now: g.now()),
                         dot: g.adventureNeedsAttention) { open = true }
                     .sheet(isPresented: $open) { AdventureSheet().analyticsScreen("Adventure") }
+                    .onChange(of: store.deepLink) { _ in openFromLink() }
+                    .onAppear { openFromLink() }
             } else {
                 TopIcon(icon: AdventureArt.icon(s.kind), label: L10n.t("adv.title"), badge: String(format: L10n.t("top.level"), Balance.adventureLevel),
                         locked: true) {
