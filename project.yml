@@ -43,6 +43,10 @@ targets:
       path: Hearthmend/Info.plist
       properties:
         CFBundleDisplayName: Hearthmend
+        # hearthmend://festival и hearthmend://adventure: ссылки In-App Events в App Store открывают событие
+        CFBundleURLTypes:
+          - CFBundleURLName: com.personal.hearthmend
+            CFBundleURLSchemes: [hearthmend]
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, ru, de, fr, es, pt, it, ja, ko, zh-Hans, tr, pl, uk]
         CFBundleAllowMixedLocalizations: true

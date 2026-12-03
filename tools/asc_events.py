@@ -41,7 +41,7 @@ def schedule(ev, terr):
 
 def sync_event(app, ev, terr, media, existing):
     attrs = {"referenceName": ev["ref"], "badge": ev["badge"], "purpose": ev["purpose"], "priority": ev["priority"],
-             "primaryLocale": "en-US", "territorySchedules": schedule(ev, terr)}
+             "primaryLocale": "en-US", "territorySchedules": schedule(ev, terr), "deepLink": ev["deepLink"]}
     have = existing.get(ev["ref"])
     if have:
         state = have["attributes"].get("eventState")
