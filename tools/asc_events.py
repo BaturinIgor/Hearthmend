@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """In-App Events в App Store Connect по docs/listing/events.json.
 
-    python3 tools/asc_events.py <папка с картинками event_media.py> [--submit]
+    python3 tools/asc_events.py <папка с картинками event_media.py> [--submit [--send]]
 
 Событие ищется по referenceName (поле ref): нового нет - создается, есть - обновляются даты и тексты.
 На каждый язык - название, коротко и подробно, карточка 1920x1080 и страница 1080x1920 (загружаются,
-только если их еще нет). Прошедшие события пропускаются. --submit отправляет черновики на проверку Apple
-отдельной заявкой (события проходят ревью сами, без версии приложения). Повторный запуск безопасен.
+только если их еще нет). Прошедшие события пропускаются. --submit кладет черновики в открытую заявку
+на проверку (или новую): ее отправит tools/asc_release.py вместе с версией, одной заявкой. --send отправляет
+заявку сразу, когда версии нет (события проходят ревью и без нее). Повторный запуск безопасен.
 """
 import json
 import os
@@ -87,19 +88,30 @@ def sync_event(app, ev, terr, media, existing):
     return event_id
 
 
-def submit(app, event_ids):
-    """Одна заявка на проверку со всеми черновиками событий."""
-    s, d = call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
-                                                           "relationships": {"app": rel("apps", app)}}})
-    if not ok(s, d, "reviewSubmissions"):
-        return
-    sub = d["data"]["id"]
+def submit(app, event_ids, send):
+    """Черновики событий - в открытую заявку на проверку (как в asc_release.submit) или в новую."""
+    subs = [x for x in get_all(f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]=IOS")
+            if x["attributes"].get("state") == "READY_FOR_REVIEW"]
+    if subs:
+        sub = subs[0]["id"]
+    else:
+        s, d = call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                                                               "relationships": {"app": rel("apps", app)}}})
+        if not ok(s, d, "reviewSubmissions"):
+            return
+        sub = d["data"]["id"]
+    inside = {i.get("relationships", {}).get("appEvent", {}).get("data", {}).get("id")
+              for i in get_all(f"/v1/reviewSubmissions/{sub}/items?include=appEvent")}
     added = 0
     for eid in event_ids:
+        if eid in inside:
+            added += 1
+            continue
         s, d = call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
                     "relationships": {"reviewSubmission": rel("reviewSubmissions", sub), "appEvent": rel("appEvents", eid)}}})
         added += ok(s, d, f"reviewSubmissionItems {eid}")
-    if added:
+    print(f"Событий в заявке на проверку: {added}")
+    if added and send:
         s, d = call("PATCH", f"/v1/reviewSubmissions/{sub}", {"data": {"type": "reviewSubmissions", "id": sub,
                                                                        "attributes": {"submitted": True}}})
         if ok(s, d, "reviewSubmissions submit"):
@@ -121,7 +133,7 @@ def main():
         if eid:
             ids.append(eid)
     if "--submit" in sys.argv and ids:
-        submit(app, ids)
+        submit(app, ids, "--send" in sys.argv)
     if errors:
         sys.exit(f"Ошибок: {len(errors)}")
 

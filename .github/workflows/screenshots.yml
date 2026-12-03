@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       submit_events:
-        description: "Вместе с events: отправить события на проверку Apple"
+        description: "Вместе с events: положить события в заявку на проверку (отправит workflow App Store Connect с submit) и подать заявку на фичеринг"
         type: boolean
         default: false
   pull_request:
