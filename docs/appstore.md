@@ -47,7 +47,7 @@ ru: соединять,объединять,пиксель,головоломк�
 
 ## In-App Events и фичеринг
 События: `docs/listing/events.json`, картинки `tools/event_media.py`, загрузка `tools/asc_events.py`, заявка на фичеринг
-`tools/asc_nomination.py`. Запуск: workflow Screenshots с флажком events (и submit_events, чтобы отправить на проверку).
+`tools/asc_nomination.py`. Запуск: workflow In-App Events (флажок submit кладет события в заявку на проверку вместе с версией).
 Даты событий считать по расписанию игры (праздники пт-вс, большие события пн-чт), обновлять раз в месяц.
 
 ## Promotional text

@@ -1,0 +1,47 @@
+name: In-App Events
+
+# In-App Events из docs/listing/events.json: картинки из спрайтов (tools/event_media.py), события, тексты и картинки
+# в App Store Connect (tools/asc_events.py), черновик заявки на фичеринг (tools/asc_nomination.py).
+# С флажком submit события кладутся в заявку на проверку (ее отправляет workflow App Store Connect с submit),
+# а заявка на фичеринг подается. С send заявка на проверку уходит сразу, без версии приложения.
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Положить события в заявку на проверку и подать заявку на фичеринг"
+        type: boolean
+        default: false
+      send:
+        description: "Вместе с submit: сразу отправить заявку на проверку (если версию не отправляем)"
+        type: boolean
+        default: false
+
+jobs:
+  events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pyjwt[crypto]==2.9.0" pillow
+      - name: Unpack sprites
+        env:
+          ASSETS_KEY: ${{ secrets.ASSETS_KEY }}
+        run: |
+          if [ -z "$ASSETS_KEY" ]; then echo "::error::Нет ASSETS_KEY: картинки событий не из чего собрать"; exit 1; fi
+          openssl enc -d -aes-256-cbc -md sha256 -in Art/sprites.enc -pass env:ASSETS_KEY | tar -xz -C "$RUNNER_TEMP"
+      - name: Event media
+        run: python tools/event_media.py "$RUNNER_TEMP/Sprites" "$RUNNER_TEMP/events"
+      - name: In-App Events
+        run: python tools/asc_events.py "$RUNNER_TEMP/events" ${{ inputs.submit && '--submit' || '' }} ${{ inputs.send && '--send' || '' }}
+      - name: Featuring nomination
+        if: always()
+        run: |
+          python tools/asc_nomination.py ${{ inputs.submit && '--submit' || '' }} \
+            || echo "::warning::Заявку на фичеринг не завел, ее можно подать вручную: App Store Connect -> Apps -> Featuring"

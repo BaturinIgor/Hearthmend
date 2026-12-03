@@ -18,14 +18,6 @@ on:
         description: "Вместе с qa: снять только эти кадры (через пробел), на ru и en"
         type: string
         default: ""
-      events:
-        description: "In-App Events: собрать картинки и завести события из docs/listing/events.json"
-        type: boolean
-        default: false
-      submit_events:
-        description: "Вместе с events: положить события в заявку на проверку (отправит workflow App Store Connect с submit) и подать заявку на фичеринг"
-        type: boolean
-        default: false
   pull_request:
     types: [labeled, synchronize]
 
@@ -180,15 +172,3 @@ jobs:
           python3 -m pip install --break-system-packages -q "pyjwt[crypto]==2.9.0" || python3 -m pip install -q "pyjwt[crypto]==2.9.0"
           python3 tools/asc_shots.py shots
 
-      - name: In-App Events
-        if: github.event_name == 'workflow_dispatch' && inputs.events
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          python3 -m pip install --break-system-packages -q "pyjwt[crypto]==2.9.0" pillow || python3 -m pip install -q "pyjwt[crypto]==2.9.0" pillow
-          python3 tools/event_media.py Hearthmend/Resources/Sprites shots/events
-          python3 tools/asc_events.py shots/events ${{ inputs.submit_events && '--submit' || '' }}
-          # черновик заявки на фичеринг; отправка вместе с событиями
-          python3 tools/asc_nomination.py ${{ inputs.submit_events && '--submit' || '' }} || echo "::warning::Заявку на фичеринг не завел, ее можно подать вручную: App Store Connect -> Apps -> Featuring"
