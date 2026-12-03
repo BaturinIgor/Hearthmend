@@ -1,7 +1,8 @@
 #!/bin/sh
 # Вырезает спрайты из пака и кладёт их в репозиторий в зашифрованном виде.
 #   ASSETS_KEY=... sh tools/pack_sprites.sh <папка Cute_Fantasy>
-# Ключ тот же, что в секрете ASSETS_KEY репозитория Hearthmend на GitHub.
+# Ключ тот же, что в секрете ASSETS_KEY репозитория Hearthmend на GitHub; копия в Связке ключей:
+#   ASSETS_KEY=$(security find-generic-password -a hearthmend -s ASSETS_KEY -w) sh tools/pack_sprites.sh ...
 set -e
 SRC="$1"
 [ -n "$SRC" ] || { echo "usage: ASSETS_KEY=... $0 <папка Cute_Fantasy>"; exit 1; }
