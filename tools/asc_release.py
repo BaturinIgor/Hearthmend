@@ -225,7 +225,8 @@ def submit(app, vid):
             return
         sid = d["data"]["id"]
     items = get_all(f"/v1/reviewSubmissions/{sid}/items?include=appStoreVersion")
-    if not any(i.get("relationships", {}).get("appStoreVersion", {}).get("data", {}).get("id") == vid for i in items):
+    # в заявке могут лежать In-App Events: у них data версии - null
+    if not any(((i.get("relationships", {}).get("appStoreVersion") or {}).get("data") or {}).get("id") == vid for i in items):
         s, d = call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
             "reviewSubmission": rel("reviewSubmissions", sid), "appStoreVersion": rel("appStoreVersions", vid)}}})
         if not ok(s, d, "версия в заявке"):
