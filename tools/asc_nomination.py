@@ -25,7 +25,7 @@ NOTES = "Weekend festivals are open to every player from level 1, weekday events
 
 def main():
     app = app_id()
-    have = [n for n in get_all("/v1/nominations?filter[state]=DRAFT,SUBMITTED&limit=200")
+    have = [n for state in ("DRAFT", "SUBMITTED") for n in get_all(f"/v1/nominations?filter[state]={state}&limit=200")
             if n["attributes"].get("name") == NAME]
     if have:
         nid = have[0]["id"]
