@@ -54,7 +54,7 @@ def main():
         existing = {l["attributes"]["locale"]: l for l in get_all(f"/v1/appInfos/{info['id']}/appInfoLocalizations")}
         for locale, t in LISTING.items():
             upsert("appInfoLocalizations", existing, locale,
-                   {"name": NAME, "subtitle": t["subtitle"], "privacyPolicyUrl": PRIVACY},
+                   {"name": t.get("name", NAME), "subtitle": t["subtitle"], "privacyPolicyUrl": PRIVACY},
                    "appInfo", "appInfos", info["id"])
 
     versions = get_all(f"/v1/apps/{app}/appStoreVersions?filter[platform]=IOS")

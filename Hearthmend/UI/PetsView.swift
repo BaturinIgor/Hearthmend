@@ -113,7 +113,7 @@ struct PetsButton: View {
                 }
         }
         .accessibilityLabel(L10n.t("pets.title"))
-        .sheet(isPresented: $open) { PetsSheet() }
+        .sheet(isPresented: $open) { PetsSheet().analyticsScreen("Pets") }
     }
 }
 

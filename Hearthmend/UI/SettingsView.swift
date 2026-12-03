@@ -61,5 +61,6 @@ struct SettingsView: View {
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { Text(L10n.t(key)).font(Pixel.font(16)) }
             .tint(Theme.accent)
+            .onChange(of: value.wrappedValue) { on in Analytics.shared.log("setting_changed", ["setting": key, "on": on]) }
     }
 }

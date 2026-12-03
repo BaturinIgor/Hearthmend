@@ -41,7 +41,7 @@ struct JournalButton: View {
 
     var body: some View {
         BadgeButton(icon: "ui_book", count: store.journalTotal) { open = true }
-            .sheet(isPresented: $open) { JournalSheet(tab: store.journalStartTab) }
+            .sheet(isPresented: $open) { JournalSheet(tab: store.journalStartTab).analyticsScreen("Journal") }
     }
 }
 
@@ -68,6 +68,7 @@ struct JournalSheet: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: tab)
+        .onChange(of: tab) { t in Analytics.shared.log("journal_tab", ["tab": String(describing: t)]) }
     }
 
     private var tabs: some View {

@@ -67,6 +67,7 @@ private struct ShortageCard: View {
             VStack(spacing: 8) { options }
             Button {
                 Haptics.light()
+                Analytics.shared.log("shortage_to_shop", ["kind": shortage.kind])
                 showShop = true
             } label: {
                 Text(L10n.t("shortage.shop"))

@@ -24,7 +24,7 @@ struct IslandView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
         }
-        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🐚", note: "adv.island.treasures") }
+        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🐚", note: "adv.island.treasures").analyticsScreen("AdventureTrack") }
         .onAppear {
             if (store.state.adventure?.points ?? 0) == 0 { showHelp = true }
         }

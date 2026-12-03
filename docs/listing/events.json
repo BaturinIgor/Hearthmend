@@ -1,0 +1,101 @@
+{
+  "_about": "In-App Events для App Store (tools/asc_events.py). Даты по расписанию игры: праздники пт-вс (Game.eventSchedule), большие события пн-чт (Game.adventureSchedule). Время UTC. name до 30, short до 50, long до 120 символов. art - ключ картинки в tools/event_media.py.",
+  "events": [
+    {
+      "ref": "harvest-2026-12-11",
+      "art": "harvest",
+      "badge": "SPECIAL_EVENT",
+      "purpose": "ATTRACT_NEW_USERS",
+      "priority": "HIGH",
+      "start": "2026-12-11T00:00:00Z",
+      "end": "2026-12-13T23:59:00Z",
+      "texts": {
+        "en-US": ["Harvest Festival", "Help Mila or Tim and win a rare decoration", "A great harvest! Fill orders, earn ribbons and choose whose wish comes true: a golden nest or a trough for the hens."],
+        "ru": ["Праздник урожая", "Помоги Миле или Тиму и получи редкое украшение", "Урожай удался! Выполняй заказы, собирай ленточки и выбери, чью мечту исполнить: золотое гнездо или поилку для кур."],
+        "uk": ["Свято врожаю", "Допоможи Мілі або Тіму й отримай рідкісну прикрасу", "Врожай вдався! Виконуй замовлення, збирай стрічки й обери, чию мрію здійснити: золоте гніздо чи поїлку для курей."],
+        "de-DE": ["Erntefest", "Hilf Mila oder Tim und gewinne seltene Deko", "Reiche Ernte! Erfülle Aufträge, sammle Bänder und entscheide: ein goldenes Nest oder eine Tränke für die Hühner."],
+        "fr-FR": ["Fête des récoltes", "Aide Mila ou Tim et gagne une déco rare", "Belle récolte ! Remplis les commandes, gagne des rubans et choisis : un nid doré ou un abreuvoir pour les poules."],
+        "es-ES": ["Fiesta de la cosecha", "Ayuda a Mila o a Tim y gana una decoración rara", "¡Gran cosecha! Cumple pedidos, gana lazos y elige qué deseo cumplir: un nido dorado o un bebedero para las gallinas."],
+        "pt-BR": ["Festa da colheita", "Ajude Mila ou Tim e ganhe uma decoração rara", "Que colheita! Cumpra pedidos, ganhe fitas e escolha o desejo: um ninho dourado ou um bebedouro para as galinhas."],
+        "it": ["Festa del raccolto", "Aiuta Mila o Tim e vinci una decorazione rara", "Gran raccolto! Completa gli ordini, raccogli nastri e scegli: un nido dorato o un abbeveratoio per le galline."],
+        "ja": ["収穫祭", "ミラかティムを手伝ってレアなデコを手に入れよう", "大豊作！注文をこなしてリボンを集め、金色の巣かニワトリの水飲み場か、叶える願いを選ぼう。"],
+        "ko": ["수확 축제", "밀라나 팀을 돕고 희귀한 장식을 받으세요", "대풍년! 주문을 완료해 리본을 모으고 황금 둥지와 닭 물통 중 누구의 소원을 들어줄지 고르세요."],
+        "zh-Hans": ["丰收节", "帮助米拉或蒂姆，赢取稀有装饰", "大丰收！完成订单收集彩带，选择实现谁的愿望：金色鸟巢还是母鸡的水槽。"],
+        "tr": ["Hasat Şenliği", "Mila'ya ya da Tim'e yardım et, nadir süs kazan", "Bereketli hasat! Siparişleri tamamla, kurdele topla ve seç: altın yuva mı, tavuklara suluk mu?"],
+        "pl": ["Święto plonów", "Pomóż Mili lub Timowi i zdobądź rzadką ozdobę", "Udane zbiory! Realizuj zamówienia, zbieraj wstążki i wybierz: złote gniazdo czy poidło dla kur."]
+      }
+    },
+    {
+      "ref": "lanterns-2026-12-14",
+      "art": "lanterns",
+      "badge": "CHALLENGE",
+      "purpose": "KEEP_ACTIVE_USERS_INFORMED",
+      "priority": "NORMAL",
+      "start": "2026-12-14T00:00:00Z",
+      "end": "2026-12-17T23:59:00Z",
+      "texts": {
+        "en-US": ["Lantern Night", "Merge lanterns and light up the dark village", "Hang and merge lanterns, light every house and collect prizes on the track. Opens from level 4."],
+        "ru": ["Ночь фонарей", "Сливай фонари и освети тёмную деревню", "Вешай и сливай фонари, зажги свет в каждом доме и собери призы на дорожке. Доступно с 4 уровня."],
+        "uk": ["Ніч ліхтарів", "Зливай ліхтарі й освітли темне село", "Вішай і зливай ліхтарі, запали світло в кожному домі та збери призи на доріжці. Доступно з 4 рівня."],
+        "de-DE": ["Laternennacht", "Vereine Laternen und erhelle das dunkle Dorf", "Hänge Laternen auf, vereine sie, erleuchte jedes Haus und sammle Preise. Ab Level 4."],
+        "fr-FR": ["Nuit des lanternes", "Fusionne des lanternes et éclaire le village", "Accroche et fusionne des lanternes, éclaire chaque maison et gagne des prix. Dès le niveau 4."],
+        "es-ES": ["Noche de farolillos", "Fusiona farolillos e ilumina la aldea oscura", "Cuelga y fusiona farolillos, ilumina cada casa y gana premios en el camino. Desde el nivel 4."],
+        "pt-BR": ["Noite das lanternas", "Una lanternas e ilumine a vila escura", "Pendure e una lanternas, acenda cada casa e ganhe prêmios na trilha. A partir do nível 4."],
+        "it": ["Notte delle lanterne", "Unisci lanterne e illumina il villaggio buio", "Appendi e unisci lanterne, illumina ogni casa e vinci premi lungo il percorso. Dal livello 4."],
+        "ja": ["ランタンの夜", "ランタンを合成して暗い村を照らそう", "ランタンを飾って合成し、すべての家に灯りをともしてごほうびを集めよう。レベル4から参加できます。"],
+        "ko": ["랜턴의 밤", "랜턴을 합쳐 어두운 마을을 밝혀요", "랜턴을 걸고 합쳐 모든 집에 불을 밝히고 보상을 모으세요. 4레벨부터 참여할 수 있어요."],
+        "zh-Hans": ["灯笼之夜", "合成灯笼，点亮漆黑的小村", "挂起并合成灯笼，点亮每一户人家，沿途领取奖励。4级开放。"],
+        "tr": ["Fener Gecesi", "Fenerleri birleştir, karanlık köyü aydınlat", "Fenerleri as ve birleştir, her evi aydınlat, yol boyunca ödül topla. 4. seviyeden itibaren."],
+        "pl": ["Noc latarni", "Łącz latarnie i rozświetl ciemną wioskę", "Wieszaj i łącz latarnie, rozświetl każdy dom i zbieraj nagrody. Od poziomu 4."]
+      }
+    },
+    {
+      "ref": "lights-2026-12-18",
+      "art": "lights",
+      "badge": "SPECIAL_EVENT",
+      "purpose": "ATTRACT_NEW_USERS",
+      "priority": "HIGH",
+      "start": "2026-12-18T00:00:00Z",
+      "end": "2026-12-20T23:59:00Z",
+      "texts": {
+        "en-US": ["Night of Lights", "Fireflies are here: win a torch or a bench", "Fireflies gather over the village. Fill orders, earn ribbons and choose: torches by the road or a bench for two."],
+        "ru": ["Ночь огней", "Прилетели светлячки: получи факел или скамейку", "Светлячки слетаются к деревне. Выполняй заказы, собирай ленточки и выбери: факелы у дороги или скамейку на двоих."],
+        "uk": ["Ніч вогнів", "Прилетіли світлячки: отримай смолоскип чи лавку", "Світлячки злітаються до села. Виконуй замовлення, збирай стрічки й обери: смолоскипи біля дороги чи лавку на двох."],
+        "de-DE": ["Nacht der Lichter", "Glühwürmchen sind da: Fackel oder Bank", "Glühwürmchen kommen ins Dorf. Erfülle Aufträge, sammle Bänder und wähle: Fackeln am Weg oder eine Bank für zwei."],
+        "fr-FR": ["Nuit des lumières", "Les lucioles arrivent : torche ou banc", "Les lucioles envahissent le village. Remplis les commandes, gagne des rubans et choisis : torches ou banc pour deux."],
+        "es-ES": ["Noche de luces", "Llegan las luciérnagas: antorcha o banco", "Las luciérnagas llegan a la aldea. Cumple pedidos, gana lazos y elige: antorchas en el camino o un banco para dos."],
+        "pt-BR": ["Noite das luzes", "Os vaga-lumes chegaram: tocha ou banco", "Vaga-lumes chegam à vila. Cumpra pedidos, ganhe fitas e escolha: tochas na estrada ou um banco para dois."],
+        "it": ["Notte delle luci", "Arrivano le lucciole: torcia o panchina", "Le lucciole arrivano al villaggio. Completa ordini, raccogli nastri e scegli: torce sulla strada o una panchina."],
+        "ja": ["光の夜", "ホタルがやってきた！たいまつかベンチを手に入れよう", "ホタルが村に集まる夜。注文をこなしてリボンを集め、道のたいまつか二人用ベンチを選ぼう。"],
+        "ko": ["빛의 밤", "반딧불이가 왔어요: 횃불이나 벤치를 받으세요", "반딧불이가 마을에 모여요. 주문을 완료해 리본을 모으고 길가 횃불과 2인용 벤치 중에 고르세요."],
+        "zh-Hans": ["灯火之夜", "萤火虫来了：赢取火把或长椅", "萤火虫聚集在村庄上空。完成订单收集彩带，选择路边火把还是双人长椅。"],
+        "tr": ["Işıklar Gecesi", "Ateşböcekleri geldi: meşale ya da bank kazan", "Ateşböcekleri köye geliyor. Siparişleri tamamla, kurdele topla ve seç: yol kenarına meşale mi, bank mı?"],
+        "pl": ["Noc świateł", "Przyleciały świetliki: pochodnia lub ławka", "Świetliki zlatują się do wioski. Realizuj zamówienia, zbieraj wstążki i wybierz: pochodnie przy drodze czy ławkę."]
+      }
+    },
+    {
+      "ref": "fair-2026-12-25",
+      "art": "fair",
+      "badge": "SPECIAL_EVENT",
+      "purpose": "BRING_BACK_LAPSED_USERS",
+      "priority": "HIGH",
+      "start": "2026-12-25T00:00:00Z",
+      "end": "2026-12-27T23:59:00Z",
+      "texts": {
+        "en-US": ["Fair by the Well", "Traders come to the square for the holidays", "A holiday fair in the village! Fill orders, earn ribbons and choose: garlands over the square or a garden scarecrow."],
+        "ru": ["Ярмарка у колодца", "На праздники на площадь съезжаются торговцы", "Праздничная ярмарка в деревне! Выполняй заказы, собирай ленточки и выбери: гирлянды над площадью или пугало."],
+        "uk": ["Ярмарок біля колодязя", "На свята на площу з'їжджаються торговці", "Святковий ярмарок у селі! Виконуй замовлення, збирай стрічки й обери: гірлянди над площею чи опудало."],
+        "de-DE": ["Markt am Brunnen", "Zu den Feiertagen kommen Händler ins Dorf", "Festtagsmarkt im Dorf! Erfülle Aufträge, sammle Bänder und wähle: Girlanden über dem Platz oder eine Vogelscheuche."],
+        "fr-FR": ["Foire du puits", "Pour les fêtes, les marchands arrivent", "Une foire de fête au village ! Remplis les commandes, gagne des rubans et choisis : guirlandes ou épouvantail."],
+        "es-ES": ["Feria del pozo", "En fiestas llegan mercaderes a la plaza", "¡Feria festiva en la aldea! Cumple pedidos, gana lazos y elige: guirnaldas sobre la plaza o un espantapájaros."],
+        "pt-BR": ["Feira do poço", "Nas festas, os mercadores chegam à praça", "Feira festiva na vila! Cumpra pedidos, ganhe fitas e escolha: bandeirinhas sobre a praça ou um espantalho."],
+        "it": ["Fiera del pozzo", "Per le feste arrivano i mercanti in piazza", "Fiera di festa al villaggio! Completa ordini, raccogli nastri e scegli: ghirlande in piazza o uno spaventapasseri."],
+        "ja": ["井戸のそばの市", "休日の広場に商人たちがやってくる", "村で年末の市が開かれる！注文をこなしてリボンを集め、広場のガーランドか畑のかかしを選ぼう。"],
+        "ko": ["우물가 장터", "연휴를 맞아 광장에 상인들이 와요", "마을에 연휴 장터가 열려요! 주문을 완료해 리본을 모으고 광장 가랜드와 허수아비 중에 고르세요."],
+        "zh-Hans": ["井边集市", "节日里商人们来到广场", "村里的节日集市开张啦！完成订单收集彩带，选择广场彩旗还是田间稻草人。"],
+        "tr": ["Kuyu Başı Panayırı", "Bayramda tüccarlar meydana geliyor", "Köyde bayram panayırı! Siparişleri tamamla, kurdele topla ve seç: meydana süs bayrakları mı, korkuluk mu?"],
+        "pl": ["Jarmark przy studni", "Na święta na rynek zjeżdżają kupcy", "Świąteczny jarmark w wiosce! Realizuj zamówienia, zbieraj wstążki i wybierz: girlandy nad rynkiem czy stracha."]
+      }
+    }
+  ]
+}

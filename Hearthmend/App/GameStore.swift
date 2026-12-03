@@ -162,6 +162,8 @@ final class GameStore: ObservableObject {
             let result = game.spawn(from: index)
             switch result {
             case .spawned(let cell, _):
+                Analytics.shared.count("spawn")
+                Analytics.shared.first("spawn")
                 Haptics.light()
                 Audio.shared.play(.spawn)
                 if case .broken(let b)? = game.piece(at: cell) { introduce("broken", toolText(for: b)) }
@@ -169,6 +171,7 @@ final class GameStore: ObservableObject {
                 Audio.shared.play(.nope)
                 shortage = .energy
             case .boardFull:
+                Analytics.shared.blocked("board_full", ["energy": state.energy])
                 show(L10n.t("toast.board_full"))
             case .notGenerator:
                 break
@@ -177,6 +180,7 @@ final class GameStore: ObservableObject {
             return result
         case .bubble?:
             if game.popBubble(at: index) {
+                Analytics.shared.log("bubble_popped")
                 Haptics.success()
                 Audio.shared.play(.sparkle)
                 commit()
@@ -187,6 +191,7 @@ final class GameStore: ObservableObject {
         case .item?:
             selected = selected == index ? nil : index
         case .debris?:
+            Analytics.shared.count("debris_tap")
             show(L10n.t("toast.debris"))
         case .broken(let item)?:
             Haptics.light()
@@ -207,6 +212,7 @@ final class GameStore: ObservableObject {
             if chest.kind != .items, Date().timeIntervalSince(selectedAt) < 0.35 { return nil }
             switch game.openChest(at: index) {
             case .opened(let reward):
+                Analytics.shared.log("chest_opened", ["kind": String(describing: chest.kind), "coins": reward.coins, "gems": reward.gems])
                 Haptics.success()
                 Audio.shared.play(reward.coins > 0 || reward.gems > 0 ? .coins : .sparkle)
                 lastOpenedChest = (index, chest, reward)
@@ -215,6 +221,7 @@ final class GameStore: ObservableObject {
                 commit()
                 onBoardChange?()
             case .needSpace:
+                Analytics.shared.blocked("board_full", ["source": "chest"])
                 Audio.shared.play(.nope)
                 show(L10n.t("chest.need_space"))
             case .notChest:
@@ -251,10 +258,14 @@ final class GameStore: ObservableObject {
             show(L10n.t("mend.done"))
             selected = to
         case .merged, .mergedGenerator, .mergedChest, .unlocked:
+            Analytics.shared.count("merge")
+            if case .mergedGenerator = result { Analytics.shared.log("generator_merged") }
+            if case .unlocked = result { Analytics.shared.log("thicket_unlocked") }
             Haptics.success()
             Audio.shared.play(game.lastLuckyEnergy > 0 ? .coins : .merge)
             selected = to
         case .moved, .swapped:
+            Analytics.shared.count("move")
             Audio.shared.play(.drop)
             if selected == from { selected = to }
         case .invalid:
@@ -279,8 +290,12 @@ final class GameStore: ObservableObject {
 
     func sellSelected() {
         guard let index = selected else { return }
+        let sold = game.piece(at: index)?.item
         let coins = game.sell(at: index)
         guard coins > 0 else { return }
+        if let item = sold {
+            Analytics.shared.log("item_sold", ["chain": item.chain, "tier": item.tier + 1, "coins": coins])
+        }
         selected = nil
         show(String(format: L10n.t("toast.sold"), coins))
         // сломанную вещь не вернуть: кнопки отмены нет
@@ -299,6 +314,7 @@ final class GameStore: ObservableObject {
     func undoSale() {
         canUndo = false
         guard game.undoSale() != nil else { return }
+        Analytics.shared.log("sale_undone")
         Haptics.light()
         Audio.shared.play(.drop)
         commit()
@@ -307,6 +323,7 @@ final class GameStore: ObservableObject {
 
     func toggleBoost() {
         game.setBoost(!state.boostOn)
+        Analytics.shared.log("boost_toggled", ["on": state.boostOn])
         Haptics.light()
         show(L10n.t(state.boostOn ? "boost.off" : "boost.on"))
         commit()
@@ -327,9 +344,11 @@ final class GameStore: ObservableObject {
     func storeItem(at index: Int) -> Bool {
         guard game.store(at: index) else {
             Audio.shared.play(.nope)
+            if state.basket.count >= state.basketSize { Analytics.shared.blocked("basket_full") }
             show(L10n.t(state.basket.count >= state.basketSize ? "toast.basket_full" : "toast.basket_only_items"))
             return false
         }
+        Analytics.shared.count("basket_in")
         Haptics.light()
         Audio.shared.play(.drop)
         if selected == index { selected = nil }
@@ -339,6 +358,7 @@ final class GameStore: ObservableObject {
 
     func retrieve(_ basketIndex: Int) {
         guard game.retrieve(basketIndex: basketIndex) != nil else {
+            Analytics.shared.blocked("board_full", ["source": "basket"])
             show(L10n.t("toast.board_full"))
             return
         }
@@ -353,6 +373,11 @@ final class GameStore: ObservableObject {
         let movesBefore = game.adventure?.moves
         guard game.deliver(orderId: order.id) != nil else { return }
         let movesGot = (game.adventure?.moves ?? 0) - (movesBefore ?? 0)
+        Analytics.shared.log("order_delivered", [
+            "needs": order.needs.count, "max_tier": (order.needs.map(\.tier).max() ?? 0) + 1,
+            "chains": Set(order.needs.map(\.chain)).sorted().joined(separator: ","),
+            "coins": order.coins, "stars": order.stars, "orders_total": state.ordersTotal + 1, "level": state.level,
+        ])
         Haptics.success()
         Audio.shared.play(.coins)
         selected = nil
@@ -410,6 +435,7 @@ final class GameStore: ObservableObject {
             onBoardChange?()
             return true
         case .notEnoughStars:
+            Analytics.shared.blocked("no_stars", ["task": id, "stars": state.stars])
             show(L10n.t("toast.no_stars"))
             return false
         case .locked:
@@ -439,6 +465,7 @@ final class GameStore: ObservableObject {
 
     func buyEnergyWithGems() {
         if game.buyEnergyWithGems() {
+            Analytics.shared.log("energy_bought", ["currency": "gems"])
             Haptics.success()
             show(String(format: L10n.t("shop.energy_added"), balance.energyPack))
             commit()
@@ -449,6 +476,7 @@ final class GameStore: ObservableObject {
 
     func buyEnergyWithCoins() {
         if game.buyEnergyWithCoins() {
+            Analytics.shared.log("energy_bought", ["currency": "coins"])
             Haptics.success()
             show(String(format: L10n.t("shop.energy_added"), balance.coinEnergyAmount))
             commit()
@@ -459,6 +487,7 @@ final class GameStore: ObservableObject {
 
     func buyBasketSlot() {
         if game.buyBasketSlot() {
+            Analytics.shared.log("basket_slot_bought", ["basket_size": state.basketSize + 1])
             Haptics.success()
             commit()
         } else if let price = game.basketSlotPrice {
@@ -470,6 +499,7 @@ final class GameStore: ObservableObject {
     func openJar(paid: Bool) {
         let amount = paid ? game.openJarNow() : game.openJar()
         if amount > 0 {
+            Analytics.shared.log("jar_opened", ["paid": paid, "energy": amount])
             Haptics.success()
             Audio.shared.play(.sparkle)
             show(String(format: L10n.t("jar.opened"), amount))
@@ -482,6 +512,7 @@ final class GameStore: ObservableObject {
     func claimDaily() -> ProductReward? {
         let reward = game.claimDaily()
         if reward != nil {
+            Analytics.shared.log("daily_claimed", ["streak": game.state.dailyStreak])
             Haptics.success()
             commit()
         }
@@ -494,17 +525,20 @@ final class GameStore: ObservableObject {
 
     func claimQuest(_ index: Int) {
         guard let r = game.claimQuest(index) else { return }
+        Analytics.shared.log("reward_claimed", ["source": "quest"])
         rewarded(r)
     }
 
     func claimQuestChest() {
         guard let r = game.claimQuestChest() else { return }
+        Analytics.shared.log("reward_claimed", ["source": "quest_chest"])
         Audio.shared.play(.levelup)
         rewarded(r)
     }
 
     func claimDiscovery(_ item: Item) {
         guard let r = game.claimDiscovery(item) else { return }
+        Analytics.shared.log("reward_claimed", ["source": "album", "chain": item.chain, "tier": item.tier + 1])
         Haptics.success()
         Audio.shared.play(.coins)
         show(ShopRewardText.short(ProductReward(gems: r.gems, coins: r.coins)))
@@ -513,6 +547,7 @@ final class GameStore: ObservableObject {
 
     func claimChain(_ chain: String) {
         guard let gems = game.claimChain(chain) else { return }
+        Analytics.shared.log("reward_claimed", ["source": "album_chain", "chain": chain])
         Haptics.success()
         Audio.shared.play(.levelup)
         show(ShopRewardText.short(ProductReward(gems: gems)))
@@ -523,6 +558,7 @@ final class GameStore: ObservableObject {
 
     func claimFriend(_ resident: String) {
         guard let r = game.claimFriend(resident) else { return }
+        Analytics.shared.log("reward_claimed", ["source": "friend", "resident": resident])
         if r.decor != nil {
             Audio.shared.play(.levelup)
             celebrate(Celebration(icon: "npc:\(resident)",
@@ -537,12 +573,14 @@ final class GameStore: ObservableObject {
 
     func claimAchievement(_ kind: AchievementKind) {
         guard let r = game.claimAchievement(kind) else { return }
+        Analytics.shared.log("reward_claimed", ["source": "achievement", "achievement": String(describing: kind)])
         Audio.shared.play(.levelup)
         rewarded(r)
     }
 
     func deliverMerchant() {
         guard let visit = game.deliverMerchant() else { return }
+        Analytics.shared.log("reward_claimed", ["source": "merchant"])
         Haptics.success()
         Audio.shared.play(.coins)
         selected = nil
@@ -569,6 +607,7 @@ final class GameStore: ObservableObject {
             }
             return nil
         }
+        Analytics.shared.log("barter_trade", ["finished": t.finished])
         Haptics.success()
         Audio.shared.play(.coins)
         selected = nil
@@ -586,6 +625,7 @@ final class GameStore: ObservableObject {
 
     func claimShopGift() {
         guard let gift = game.claimShopGift() else { return }
+        Analytics.shared.log("reward_claimed", ["source": "shop_gift"])
         Haptics.success()
         Audio.shared.play(.coins)
         show(ShopRewardText.short(gift))
@@ -594,6 +634,7 @@ final class GameStore: ObservableObject {
 
     func buyCoins(_ pack: CoinPack) {
         if game.buyCoins(pack) {
+            Analytics.shared.log("coins_bought", ["coins": pack.coins, "gems": pack.gems])
             Haptics.success()
             Audio.shared.play(.coins)
             show("🪙 +\(pack.coins)")
@@ -613,6 +654,7 @@ final class GameStore: ObservableObject {
             }
             return
         }
+        Analytics.shared.log("pet_adopted", ["pet": id])
         Haptics.success()
         Audio.shared.play(.levelup)
         show(String(format: L10n.t("pets.adopted"), L10n.t("pet.\(id)")))
@@ -622,6 +664,7 @@ final class GameStore: ObservableObject {
     @discardableResult
     func collectPet(_ id: String) -> Bool {
         guard let r = game.collectPet(id) else { return false }
+        Analytics.shared.log("reward_claimed", ["source": "pet", "pet": id])
         rewarded(r)
         return true
     }
@@ -655,6 +698,7 @@ final class GameStore: ObservableObject {
     @discardableResult
     func dig(_ index: Int) -> Game.DigResult {
         let result = game.dig(index)
+        adventureStat("dig", noMoves: { if case .noMoves = result { return true }; return false }())
         switch result {
         case .invalid:
             Haptics.light()
@@ -722,6 +766,7 @@ final class GameStore: ObservableObject {
     func claimAdventureDaily(icon: String = "ui_pickaxe") {
         let n = game.claimAdventureDaily()
         guard n > 0 else { return }
+        Analytics.shared.log("reward_claimed", ["source": "adventure_daily", "event": game.adventure.map { $0.kind.rawValue } ?? ""])
         Haptics.success()
         Audio.shared.play(.coins)
         show(AdventureArt.emoji(game.adventure?.kind ?? .depths) + " +\(n)")
@@ -733,6 +778,8 @@ final class GameStore: ObservableObject {
     @discardableResult
     func tide() -> Game.TideResult {
         let r = game.tide()
+        adventureStat("tide", noMoves: { if case .noMoves = r { return true }; return false }(),
+                      noRoom: { if case .noRoom = r { return true }; return false }())
         switch r {
         case .noMoves:
             Audio.shared.play(.nope)
@@ -780,6 +827,8 @@ final class GameStore: ObservableObject {
     @discardableResult
     func plantSeed(at bed: Int? = nil) -> Game.PlantResult {
         let r = game.plantSeed(at: bed)
+        adventureStat("plant", noMoves: { if case .noMoves = r { return true }; return false }(),
+                      noRoom: { if case .noRoom = r { return true }; return false }())
         switch r {
         case .noMoves:
             Audio.shared.play(.nope)
@@ -832,6 +881,8 @@ final class GameStore: ObservableObject {
     @discardableResult
     func cutGlass() -> Game.CutResult {
         let r = game.cutGlass()
+        adventureStat("cut", noMoves: { if case .noMoves = r { return true }; return false }(),
+                      noRoom: { if case .noRoom = r { return true }; return false }())
         switch r {
         case .noMoves:
             Audio.shared.play(.nope)
@@ -898,10 +949,12 @@ final class GameStore: ObservableObject {
     func hangLantern(_ index: Int) -> Game.LanternLight? {
         guard game.canHangLantern(index) else { return nil }
         guard let r = game.hangLantern(index) else {
+            adventureStat("hang", noMoves: true)
             Audio.shared.play(.nope)
             show(L10n.t("adv.no_lanterns"))
             return nil
         }
+        adventureStat("hang", noMoves: false)
         Haptics.light()
         Audio.shared.play(.spawn)
         lanternToast(r)
@@ -934,6 +987,19 @@ final class GameStore: ObservableObject {
         if !parts.isEmpty { show(parts.joined(separator: " · ")) }
     }
 
+    /// Частые действия большого события: счетчик в session_end, а «нет ходов» и «нет места» как тупик.
+    private func adventureStat(_ action: String, noMoves: Bool, noRoom: Bool = false) {
+        let kind = game.adventure.map { $0.kind.rawValue } ?? ""
+        if noMoves {
+            Analytics.shared.blocked("adventure_no_moves", ["event": kind, "action": action])
+        } else if noRoom {
+            Analytics.shared.blocked("adventure_no_room", ["event": kind, "action": action])
+        } else {
+            Analytics.shared.count("adv_" + action)
+            Analytics.shared.first("adventure_" + kind)
+        }
+    }
+
     /// Награда события одной строкой: ящики и ресурсы значками, генератор, украшение.
     static func describe(_ prize: AdventurePrize) -> String {
         switch prize {
@@ -957,11 +1023,13 @@ final class GameStore: ObservableObject {
 
     func moveDecor(id: Int, x: Double, y: Double) {
         game.moveDecor(id: id, x: x, y: y)
+        Analytics.shared.count("village_edit")
         commit()
     }
 
     func moveBuilding(_ id: String, x: Double, y: Double) {
         guard game.moveBuilding(id, x: x, y: y) else { return }
+        Analytics.shared.count("village_edit")
         Haptics.light()
         commit()
     }
@@ -990,6 +1058,7 @@ final class GameStore: ObservableObject {
     }
 
     func storySeen(_ id: String) {
+        Analytics.shared.log("story_seen", ["story": id])
         game.markStorySeen(id)
         commit()
     }

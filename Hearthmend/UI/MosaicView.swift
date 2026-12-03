@@ -28,7 +28,7 @@ struct MosaicView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
         }
-        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🔷", note: "adv.mosaic.window") }
+        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🔷", note: "adv.mosaic.window").analyticsScreen("AdventureTrack") }
         .onAppear {
             if (store.state.adventure?.points ?? 0) == 0 { showHelp = true }
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glow = true }
