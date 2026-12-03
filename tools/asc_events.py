@@ -41,7 +41,9 @@ def schedule(ev, terr):
 
 def sync_event(app, ev, terr, media, existing):
     attrs = {"referenceName": ev["ref"], "badge": ev["badge"], "purpose": ev["purpose"], "priority": ev["priority"],
-             "primaryLocale": "en-US", "territorySchedules": schedule(ev, terr), "deepLink": ev["deepLink"]}
+             "primaryLocale": "en-US", "territorySchedules": schedule(ev, terr), "deepLink": ev["deepLink"],
+             # участвовать можно бесплатно; пропуск события - необязательная покупка
+             "purchaseRequirement": ev.get("purchaseRequirement", "NO_COST_ASSOCIATED")}
     have = existing.get(ev["ref"])
     if have:
         state = have["attributes"].get("eventState")
