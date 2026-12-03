@@ -40,8 +40,11 @@ def upload(kind, relationships, path, attrs=None):
         except Exception as e:  # noqa: BLE001
             ok(500, {"errors": str(e)}, f"upload part {path}")
             return False
-    s, d = call("PATCH", f"/v1/{kind}/{rid}", {"data": {"type": kind, "id": rid, "attributes": {
-        "uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()}}})
+    done = {"uploaded": True}
+    # у картинок событий (appEventScreenshots) поля sourceFileChecksum нет, Apple отвечает 409
+    if kind != "appEventScreenshots":
+        done["sourceFileChecksum"] = hashlib.md5(blob).hexdigest()
+    s, d = call("PATCH", f"/v1/{kind}/{rid}", {"data": {"type": kind, "id": rid, "attributes": done}})
     return ok(s, d, f"{kind} commit {path}")
 
 

@@ -77,8 +77,15 @@ def sync_event(app, ev, terr, media, existing):
             if not ok(s, d, f"appEventLocalizations {ev['ref']} {locale}"):
                 continue
             loc = d["data"]
-        have_assets = {x["attributes"].get("appEventAssetType")
-                       for x in get_all(f"/v1/appEventLocalizations/{loc['id']}/appEventScreenshots")}
+        have_assets = set()
+        for x in get_all(f"/v1/appEventLocalizations/{loc['id']}/appEventScreenshots"):
+            state = ((x["attributes"].get("assetDeliveryState") or {}).get("state"))
+            if state in ("UPLOAD_COMPLETE", "COMPLETE"):
+                have_assets.add(x["attributes"].get("appEventAssetType"))
+            else:
+                # недогруженная картинка прошлого запуска: убрать и загрузить заново
+                s, d = call("DELETE", f"/v1/appEventScreenshots/{x['id']}")
+                ok(s, d, f"delete appEventScreenshots {ev['ref']} {locale}")
         for asset, suffix in ASSETS.items():
             path = os.path.join(media, f"{ev['art']}_{suffix}.png")
             if asset in have_assets or not os.path.exists(path):
