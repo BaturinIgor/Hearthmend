@@ -20,11 +20,13 @@ from asc_listing import EDITABLE  # noqa: E402
 DISPLAY = "APP_IPHONE_67"
 
 
-def upload(kind, relationships, path):
-    """Создает ресурс-картинку, отправляет файл частями и отмечает загруженным."""
+def upload(kind, relationships, path, attrs=None):
+    """Создает ресурс-картинку, отправляет файл частями и отмечает загруженным.
+    attrs - дополнительные поля ресурса (у картинок событий - appEventAssetType)."""
     blob = open(path, "rb").read()
     s, d = call("POST", f"/v1/{kind}", {"data": {"type": kind,
-                                                "attributes": {"fileName": os.path.basename(path), "fileSize": len(blob)},
+                                                "attributes": dict({"fileName": os.path.basename(path), "fileSize": len(blob)},
+                                                                   **(attrs or {})),
                                                 "relationships": relationships}})
     if not ok(s, d, f"{kind} {path}"):
         return False

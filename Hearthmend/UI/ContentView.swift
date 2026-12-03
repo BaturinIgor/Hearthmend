@@ -22,6 +22,7 @@ struct ContentView: View {
             }
             if showDaily {
                 DailyRewardView { withAnimation(.spring(response: 0.35)) { showDaily = false } }
+                    .analyticsScreen("Daily")
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
                     .zIndex(3)
             }
@@ -39,6 +40,7 @@ struct ContentView: View {
                     story = nil
                     checkStory()
                 }
+                .analyticsScreen("Story")
                 .zIndex(4)
             }
         }
@@ -599,7 +601,7 @@ private struct PostcardButton: View {
             .frame(height: 34)
             .background(PixelSlice(key: "ui_paper", inset: 4, scale: 2))
         }
-        .sheet(isPresented: $open) { PostcardSheet() }
+        .sheet(isPresented: $open) { PostcardSheet().analyticsScreen("Postcard") }
     }
 }
 
@@ -636,7 +638,7 @@ private struct BasketButton: View {
             .background(PixelSlice(key: used > 0 ? "ui_paper_gold" : "ui_paper", inset: 4, scale: 2))
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: used)
-        .sheet(isPresented: $open) { BasketSheet() }
+        .sheet(isPresented: $open) { BasketSheet().analyticsScreen("Basket") }
     }
 }
 

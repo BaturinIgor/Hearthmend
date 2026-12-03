@@ -37,6 +37,10 @@ jobs:
           if [ -f Hearthmend/Resources/Sprites/appicon.png ]; then
             mv Hearthmend/Resources/Sprites/appicon.png Hearthmend/Resources/Assets.xcassets/AppIcon.appiconset/icon.png
           fi
+          # альтернативная иконка для A/B-теста страницы в App Store
+          if [ -f Hearthmend/Resources/Sprites/appicon_alt.png ]; then
+            mv Hearthmend/Resources/Sprites/appicon_alt.png Hearthmend/Resources/Assets.xcassets/AppIconAlt.appiconset/icon.png
+          fi
           echo "::notice::Спрайтов: $(ls Hearthmend/Resources/Sprites | wc -l | tr -d ' ')"
 
       - name: API key

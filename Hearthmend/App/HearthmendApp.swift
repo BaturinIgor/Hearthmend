@@ -35,6 +35,7 @@ struct HearthmendApp: App {
         }
         .onChange(of: phase) { p in
             if p != .active { store.flush() }
+            if p == .background, !GameStore.isDemo { Analytics.shared.appWentBackground(store.game) }
             if p == .active, !GameStore.isDemo {
                 ReviewPrompt.appBecameActive()
                 Analytics.shared.appBecameActive(store.game)

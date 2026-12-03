@@ -25,7 +25,7 @@ struct GreenhouseView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
         }
-        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🌱", note: "adv.greenhouse.golden") }
+        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🌱", note: "adv.greenhouse.golden").analyticsScreen("AdventureTrack") }
         .onAppear {
             if (store.state.adventure?.points ?? 0) == 0 { showHelp = true }
         }

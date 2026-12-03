@@ -44,6 +44,10 @@ jobs:
             if [ -f Hearthmend/Resources/Sprites/appicon.png ]; then
               mv Hearthmend/Resources/Sprites/appicon.png Hearthmend/Resources/Assets.xcassets/AppIcon.appiconset/icon.png
             fi
+            # альтернативная иконка для A/B-теста страницы в App Store
+            if [ -f Hearthmend/Resources/Sprites/appicon_alt.png ]; then
+              mv Hearthmend/Resources/Sprites/appicon_alt.png Hearthmend/Resources/Assets.xcassets/AppIconAlt.appiconset/icon.png
+            fi
           else
             rm -rf Hearthmend/Resources/Sprites
             echo "::warning::Не удалось расшифровать Art/sprites.enc (другой ASSETS_KEY?), сборка с эмодзи"

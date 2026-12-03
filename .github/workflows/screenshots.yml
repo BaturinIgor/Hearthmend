@@ -18,6 +18,14 @@ on:
         description: "Вместе с qa: снять только эти кадры (через пробел), на ru и en"
         type: string
         default: ""
+      events:
+        description: "In-App Events: собрать картинки и завести события из docs/listing/events.json"
+        type: boolean
+        default: false
+      submit_events:
+        description: "Вместе с events: положить события в заявку на проверку (отправит workflow App Store Connect с submit) и подать заявку на фичеринг"
+        type: boolean
+        default: false
   pull_request:
     types: [labeled, synchronize]
 
@@ -44,6 +52,10 @@ jobs:
           if openssl enc -d -aes-256-cbc -md sha256 -in Art/sprites.enc -pass env:ASSETS_KEY | tar -xz -C Hearthmend/Resources; then
             if [ -f Hearthmend/Resources/Sprites/appicon.png ]; then
               mv Hearthmend/Resources/Sprites/appicon.png Hearthmend/Resources/Assets.xcassets/AppIcon.appiconset/icon.png
+            fi
+            # альтернативная иконка для A/B-теста страницы в App Store
+            if [ -f Hearthmend/Resources/Sprites/appicon_alt.png ]; then
+              mv Hearthmend/Resources/Sprites/appicon_alt.png Hearthmend/Resources/Assets.xcassets/AppIconAlt.appiconset/icon.png
             fi
           else
             rm -rf Hearthmend/Resources/Sprites
@@ -127,13 +139,14 @@ jobs:
           for pair in en:en-US ru:ru uk:uk de:de-DE fr:fr-FR es:es-ES pt-BR:pt-BR it:it ja:ja ko:ko zh-Hans:zh-Hans tr:tr pl:pl; do
             lang=${pair%%:*}; locale=${pair#*:}
             mkdir -p shots/store/$locale
-            shoot $lang shots/store/$locale/01_board.png -shot board
-            shoot $lang shots/store/$locale/02_village.png -village -shot village
-            shoot $lang shots/store/$locale/03_event.png -shot event
-            shoot $lang shots/store/$locale/04_north.png -village -shot north
+            # первые три кадра видны в поиске: деревня с туманом («было - стало»), слияние, поздний район
+            shoot $lang shots/store/$locale/01_village.png -village -shot village
+            shoot $lang shots/store/$locale/02_board.png -shot board
+            shoot $lang shots/store/$locale/03_north.png -village -shot north
+            shoot $lang shots/store/$locale/04_event.png -shot event
             shoot $lang shots/store/$locale/05_postcard.png -shot postcard
           done
-          sips -g pixelWidth -g pixelHeight shots/store/en-US/01_board.png shots/review_shop.png
+          sips -g pixelWidth -g pixelHeight shots/store/en-US/01_village.png shots/review_shop.png
 
       - name: Preview branch
         env:
@@ -166,3 +179,16 @@ jobs:
         run: |
           python3 -m pip install --break-system-packages -q "pyjwt[crypto]==2.9.0" || python3 -m pip install -q "pyjwt[crypto]==2.9.0"
           python3 tools/asc_shots.py shots
+
+      - name: In-App Events
+        if: github.event_name == 'workflow_dispatch' && inputs.events
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m pip install --break-system-packages -q "pyjwt[crypto]==2.9.0" pillow || python3 -m pip install -q "pyjwt[crypto]==2.9.0" pillow
+          python3 tools/event_media.py Hearthmend/Resources/Sprites shots/events
+          python3 tools/asc_events.py shots/events ${{ inputs.submit_events && '--submit' || '' }}
+          # черновик заявки на фичеринг; отправка вместе с событиями
+          python3 tools/asc_nomination.py ${{ inputs.submit_events && '--submit' || '' }} || echo "::warning::Заявку на фичеринг не завел, ее можно подать вручную: App Store Connect -> Apps -> Featuring"

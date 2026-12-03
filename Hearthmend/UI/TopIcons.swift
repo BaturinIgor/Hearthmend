@@ -42,9 +42,9 @@ struct TopIcons: View {
             .padding(.top, 2)
         }
         .frame(height: 60)
-        .sheet(isPresented: $showPets) { PetsSheet() }
-        .background(EmptyView().sheet(isPresented: $showJournal) { JournalSheet(tab: store.journalStartTab) })
-        .background(EmptyView().sheet(isPresented: $showBarter) { BarterSheet() })
+        .sheet(isPresented: $showPets) { PetsSheet().analyticsScreen("Pets") }
+        .background(EmptyView().sheet(isPresented: $showJournal) { JournalSheet(tab: store.journalStartTab).analyticsScreen("Journal") })
+        .background(EmptyView().sheet(isPresented: $showBarter) { BarterSheet().analyticsScreen("Barter") })
     }
 
     /// «Обмен» на выходных: точка, когда есть что отдать жителю.

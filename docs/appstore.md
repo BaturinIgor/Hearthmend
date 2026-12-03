@@ -1,8 +1,10 @@
 # App Store: тексты и настройки
 
 ## Основное
-- Название: **Hearthmend: Merge Village**
-- Подзаголовок (30 символов): Cozy merge & village restore
+- Название: **Hearthmend: Merge Village** (с 1.2.1 на каждом языке свое: «Hearthmend: Деревня слияний» и т.д.)
+- Подзаголовок (30 символов): Cozy town builder puzzle
+- Все тексты страницы по языкам: `docs/listing/listing.json` (источник правды для `tools/asc_listing.py`).
+  Ключевые слова не повторяют слов из названия и подзаголовка: App Store ищет по ним вместе, повтор тратит место
 - Категория: Games → Puzzle, дополнительная Games → Casual
 - Возраст: 4+
 - Privacy (с 1.2): Identifiers → Device ID; Location → Coarse Location; Purchases → Purchase History; Usage Data → Product Interaction; Diagnostics → Other Diagnostic Data (модель, версия iOS в отзывах); User Content → Customer Support (сообщения разработчику). Везде: не связано с личностью, не для отслеживания. Цели: Analytics, для Customer Support - App Functionality. До 1.1 было Data Not Collected
@@ -35,8 +37,18 @@ Merge seeds into pumpkins, twigs into benches and pebbles into golden lanterns. 
 • Подарки каждый день, уровни и уютная музыка
 
 ## Ключевые слова (100 символов)
-en: merge,village,cozy,pixel,puzzle,farm,build,restore,relax,town,decorate,offline,casual,story
-ru: слияние,деревня,уютная,пиксель,головоломка,ферма,стройка,город,расслабляющая,оффлайн
+en: farm,garden,decorate,pixel,relax,offline,story,home,makeover,quest,fantasy,renovate,craft,island
+ru: соединять,объединять,пиксель,головоломка,сад,огород,дом,ремонт,дизайн,спокойная,оффлайн,история
+Остальные языки: `docs/listing/listing.json`.
+
+## Иконка
+Основная - деревня на островке (`tools/make_icon.py`), альтернативная `AppIconAlt` - тыква на лучах (`--alt`).
+Обе в сборке: в App Store Connect -> Product Page Optimization можно поставить тест иконок.
+
+## In-App Events и фичеринг
+События: `docs/listing/events.json`, картинки `tools/event_media.py`, загрузка `tools/asc_events.py`, заявка на фичеринг
+`tools/asc_nomination.py`. Запуск: workflow Screenshots с флажком events (и submit_events, чтобы отправить на проверку).
+Даты событий считать по расписанию игры (праздники пт-вс, большие события пн-чт), обновлять раз в месяц.
 
 ## Promotional text
 en: This weekend: Fair by the Well! Help Mila or Tim and win a unique decoration.

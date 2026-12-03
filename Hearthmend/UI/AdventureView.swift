@@ -12,7 +12,7 @@ struct AdventureIcon: View {
             if g.adventureUnlocked, let a = g.adventure {
                 TopIcon(icon: AdventureArt.icon(a.kind), label: L10n.t("adv.title"), badge: AdventureArt.timeLeft(s.ends, now: g.now()),
                         dot: g.adventureNeedsAttention) { open = true }
-                    .sheet(isPresented: $open) { AdventureSheet() }
+                    .sheet(isPresented: $open) { AdventureSheet().analyticsScreen("Adventure") }
             } else {
                 TopIcon(icon: AdventureArt.icon(s.kind), label: L10n.t("adv.title"), badge: String(format: L10n.t("top.level"), Balance.adventureLevel),
                         locked: true) {
@@ -90,7 +90,7 @@ struct DepthsView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
         }
-        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🚃", note: "adv.depths.treasures") }
+        .sheet(isPresented: $showTrack) { AdventureTrackSheet(icon: "🚃", note: "adv.depths.treasures").analyticsScreen("AdventureTrack") }
         .onAppear {
             if store.state.adventure?.depths?.cells.contains(where: \.isOpen) == false { showHelp = true }
         }

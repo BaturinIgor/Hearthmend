@@ -15,8 +15,8 @@ import SwiftUI
 ///
 /// Личного нет: только номера, счетчики и id игровых данных (задачи, районы, товары). IDFA не собирается
 /// (FirebaseAnalyticsCore без AdSupport), IDFV и рекламные сигналы выключены в project.yml.
-/// Без GoogleService-Info.plist (SideStore, локальная сборка), в Debug, на симуляторе и в демо для снимков
-/// ничего не отправляется. В отладке сбор включает аргумент -AnalyticsDebug (с -FIRDebugEnabled видно в DebugView).
+/// Статистика только из App Store: без GoogleService-Info.plist (SideStore, локальная сборка), в Debug,
+/// на симуляторе, в TestFlight и в демо для снимков ничего не отправляется. В отладке сбор включает аргумент -AnalyticsDebug (с -FIRDebugEnabled видно в DebugView).
 @MainActor
 final class Analytics {
     static let shared = Analytics()
@@ -37,20 +37,38 @@ final class Analytics {
         static let installSent = "analytics.installSent"
         static let firstSeen = "analytics.firstSeen"
         static let stateDay = "analytics.stateDay"
+        static let sessions = "analytics.sessions"
+        static let lastSeen = "analytics.lastSeen"
+        static let firsts = "analytics.firsts"
     }
+
+    // Сессия: от перехода в active до ухода в фон. В session_end уходит, чем игрок занимался
+    // и обо что споткнулся последним: так видно, где бросают.
+    private var sessionStart: Date?
+    private var sessionBase = (merges: 0, orders: 0, level: 0, tasks: 0)
+    private var counters: [String: Int] = [:]
+    private var blocker: (name: String, at: Date)?
+    private var throttled: [String: Date] = [:]
 
     private init() {}
 
-    /// Есть GoogleService-Info.plist, и это не Debug, не симулятор и не демо для снимков.
+    /// Есть GoogleService-Info.plist, и это сборка из App Store: не Debug, не симулятор, не TestFlight
+    /// и не демо для снимков.
     static var isAvailable: Bool {
         guard !GameStore.isDemo, !Shot.isActive,
               Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return false }
-        return sendsFrom(isDebug: isDebugBuild, isSimulator: isSimulator,
+        return sendsFrom(isDebug: isDebugBuild, isSimulator: isSimulator, isTestFlight: isTestFlight,
                          forced: ProcessInfo.processInfo.arguments.contains("-AnalyticsDebug"))
     }
 
-    static func sendsFrom(isDebug: Bool, isSimulator: Bool, forced: Bool) -> Bool {
-        forced || (!isDebug && !isSimulator)
+    static func sendsFrom(isDebug: Bool, isSimulator: Bool, isTestFlight: Bool, forced: Bool) -> Bool {
+        forced || (!isDebug && !isSimulator && !isTestFlight)
+    }
+
+    /// TestFlight: чек песочницы. Проверка синхронная, чтобы решить до FirebaseApp.configure()
+    /// и не отправить ни одного события из тестовой сборки (AppTransaction асинхронный).
+    static var isTestFlight: Bool {
+        Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
     }
 
     static var isDebugBuild: Bool {
@@ -154,6 +172,7 @@ final class Analytics {
             log("app_installed", ["is_update": state.ordersTotal > 0])
         }
         updateUser(state)
+        beginSession(state)
         let today = Self.dayKey(Date())
         guard defaults.string(forKey: Key.stateDay) != today else { return }
         defaults.set(today, forKey: Key.stateDay)
@@ -162,6 +181,86 @@ final class Analytics {
             payload["days_since_first_seen"] = max(0, Calendar.current.dateComponents([.day], from: first, to: Date()).day ?? 0)
         }
         log("daily_state", payload)
+    }
+
+    private var sessionNumber: Int { defaults.integer(forKey: Key.sessions) }
+
+    private func beginSession(_ state: GameState) {
+        guard sessionStart == nil else { return }
+        sessionStart = Date()
+        sessionBase = (state.mergesTotal, state.ordersTotal, state.level, state.completedTasks.count)
+        counters = [:]
+        blocker = nil
+        defaults.set(sessionNumber + 1, forKey: Key.sessions)
+        var payload: [String: Any] = ["level": state.level, "tutorial_step": state.tutorialStep, "energy": state.energy]
+        if let last = defaults.object(forKey: Key.lastSeen) as? Date {
+            payload["hours_away"] = Int(Date().timeIntervalSince(last) / 3600)
+        }
+        log("session_begin", payload)
+    }
+
+    /// Приложение ушло в фон: итог сессии. Firebase отправит его при следующем запуске, если не успеет сейчас.
+    func appWentBackground(_ game: Game) {
+        defaults.set(Date(), forKey: Key.lastSeen)
+        guard isActive, let start = sessionStart else { return }
+        sessionStart = nil
+        log("session_end", Self.sessionEnd(game, seconds: Int(Date().timeIntervalSince(start)), base: sessionBase,
+                                           counters: counters, blocker: blocker.map { ($0.name, Int(Date().timeIntervalSince($0.at))) }))
+    }
+
+    /// Что было в сессии и в каком состоянии игрок ее бросил.
+    static func sessionEnd(_ game: Game, seconds: Int, base: (merges: Int, orders: Int, level: Int, tasks: Int),
+                           counters: [String: Int], blocker: (String, Int)?) -> [String: Any] {
+        let s = game.state
+        var p: [String: Any] = [
+            "duration_sec": seconds,
+            "level": s.level,
+            "tutorial_step": s.tutorialStep,
+            "energy": s.energy,
+            "gems": s.gems,
+            "stars": s.stars,
+            "free_cells": s.cells.filter { $0 == nil }.count,
+            "deliverable_orders": s.orders.filter { game.canDeliver($0) }.count,
+            "can_build": game.availableTasks.contains { $0.cost <= s.stars },
+            "merges": s.mergesTotal - base.merges,
+            "orders": s.ordersTotal - base.orders,
+            "levels_gained": s.level - base.level,
+            "built": s.completedTasks.count - base.tasks,
+            "district": game.currentDistrict?.id ?? "complete",
+        ]
+        // Firebase берет до 25 параметров: 14 выше, 6 счетчиков, 2 про тупик и 3 общих (screen, session_number,
+        // sec_since_install). Счетчики - самые частые
+        for (name, n) in counters.sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }).prefix(6) {
+            p["n_" + name] = n
+        }
+        if let blocker {
+            p["last_blocker"] = blocker.0
+            p["blocker_age_sec"] = blocker.1
+        }
+        return p
+    }
+
+    /// Счетчик частого действия (спавн, перенос, копание): одно число в session_end вместо события на каждый тап.
+    func count(_ name: String) {
+        counters[name, default: 0] += 1
+    }
+
+    /// Игрок уперся: нет энергии, поле полное, не хватает звезд. Последнее попадает в session_end.
+    func blocked(_ name: String, _ payload: [String: Any] = [:]) {
+        blocker = (name, Date())
+        // при долбежке по пустому генератору одно событие в минуту
+        if let last = throttled[name], Date().timeIntervalSince(last) < 60 { return }
+        throttled[name] = Date()
+        log("blocked", payload.merging(["kind": name]) { a, _ in a })
+    }
+
+    /// Первый раз за игру: first_<name> с временем от установки и номером сессии. Для воронки новичка.
+    func first(_ name: String, _ payload: [String: Any] = [:]) {
+        guard isActive else { return }
+        var done = Set(defaults.stringArray(forKey: Key.firsts) ?? [])
+        guard done.insert(name).inserted else { return }
+        defaults.set(Array(done).sorted(), forKey: Key.firsts)
+        log("first_" + name, payload)
     }
 
     /// Числа о состоянии игры для daily_state. Только счетчики и id игровых данных.
@@ -199,6 +298,10 @@ final class Analytics {
             if skipped, event.name == "tutorial_step" || event.name == AnalyticsEventTutorialComplete { continue }
             log(event.name, event.params)
         }
+        if old.mergesTotal == 0, new.mergesTotal > 0 { first("merge") }
+        if old.ordersTotal == 0, new.ordersTotal > 0 { first("order") }
+        if old.completedTasks.isEmpty, !new.completedTasks.isEmpty { first("build") }
+        if new.level > old.level, [2, 3, 5, 10].contains(new.level) { first("level_\(new.level)") }
         if new.level != old.level || new.grantedTransactions.count != old.grantedTransactions.count { updateUser(new) }
     }
 
@@ -240,6 +343,20 @@ final class Analytics {
         for chain in new.unlockedChains where !old.unlockedChains.contains(chain) {
             events.append(Event(name: "chain_unlocked", params: ["chain": chain, "level": new.level]))
         }
+        // новая лучшая ступень в цепочке: докуда игроки доращивают предметы
+        for (chain, tier) in new.bestTier.sorted(by: { $0.key < $1.key }) where tier > (old.bestTier[chain] ?? -1) {
+            events.append(Event(name: "tier_reached", params: ["chain": chain, "tier": tier + 1, "level": new.level]))
+        }
+        if new.eventChoice != old.eventChoice, let choice = new.eventChoice {
+            events.append(Event(name: "event_choice", params: ["event": new.eventKey ?? "", "choice": choice]))
+        }
+        if new.eventClaimed > old.eventClaimed, new.eventKey == old.eventKey {
+            events.append(Event(name: "event_milestone", params: ["event": new.eventKey ?? "", "claimed": new.eventClaimed,
+                                                                  "tokens": new.eventTokens, "level": new.level]))
+        }
+        if new.placedDecor.count > old.placedDecor.count {
+            events.append(Event(name: "decor_placed", params: ["decor_placed": new.placedDecor.count]))
+        }
         return events
     }
 
@@ -250,12 +367,16 @@ final class Analytics {
 
     /// Не хватило энергии, кристаллов или монет: всплыло окно пополнения.
     func shortage(_ kind: String, need: Int) {
+        blocker = ("no_" + kind, Date())
         log("shortage_shown", ["kind": kind, "need": need])
     }
 
     // MARK: Покупки
 
-    func purchaseStarted(_ id: String) { log("purchase_started", ["purchase_product_id": id]) }
+    func purchaseStarted(_ id: String) {
+        log("purchase_started", ["purchase_product_id": id])
+        first("purchase_started")
+    }
     func purchaseCancelled(_ id: String) { log("purchase_cancelled", ["purchase_product_id": id]) }
     func purchaseFailed(_ id: String) { log("purchase_failed", ["purchase_product_id": id]) }
 
@@ -312,6 +433,12 @@ final class Analytics {
         guard isActive else { return }
         var payload = payload
         if let screen = screenStack.last { payload["screen"] = screen }
+        // у каждого события: какая это сессия и сколько секунд от первого запуска (время до шага в воронке)
+        // не session_number и не source: GA4 резервирует эти имена и не дает завести по ним параметр
+        payload["game_session"] = sessionNumber
+        if let first = defaults.object(forKey: Key.firstSeen) as? Date {
+            payload["sec_since_install"] = Int(Date().timeIntervalSince(first))
+        }
         FirebaseAnalytics.Analytics.logEvent(Self.firebaseName(name), parameters: Self.firebaseParameters(payload))
     }
 

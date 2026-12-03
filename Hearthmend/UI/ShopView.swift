@@ -532,7 +532,7 @@ struct JarButton: View {
         .onAppear {
             withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { flicker = true }
         }
-        .sheet(isPresented: $showInfo) { JarSheet() }
+        .sheet(isPresented: $showInfo) { JarSheet().analyticsScreen("Jar") }
     }
 }
 
